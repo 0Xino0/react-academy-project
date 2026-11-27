@@ -1,3 +1,103 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("./assets/fonts/vazirmatn-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    --color-canvas: 245 246 241;
+    --color-surface: 255 255 255;
+    --color-surface-subtle: 237 242 239;
+    --color-ink: 23 44 40;
+    --color-ink-secondary: 69 93 86;
+    --color-ink-muted: 82 100 93;
+    --color-divider: 214 224 219;
+    --color-control-border: 115 131 123;
+    --color-primary: 28 92 78;
+    --color-primary-hover: 23 75 64;
+    --color-primary-active: 18 60 51;
+    --color-on-primary: 255 255 255;
+    --color-surface-hover: 231 239 235;
+    --color-selected: 220 235 229;
+    --color-on-selected: 22 72 60;
+    --color-focus: 34 76 147;
+    --color-focus-gap: 255 255 255;
+    --color-disabled-surface: 229 234 230;
+    --color-info-bg: 232 241 251;
+    --color-info-fg: 32 74 114;
+    --color-info-border: 94 120 156;
+    --color-success-bg: 230 242 233;
+    --color-success-fg: 34 83 59;
+    --color-success-border: 85 116 96;
+    --color-warning-bg: 250 240 222;
+    --color-warning-fg: 110 71 13;
+    --color-warning-border: 134 98 47;
+    --color-danger-bg: 250 233 231;
+    --color-danger-fg: 142 48 45;
+    --color-danger-border: 169 85 80;
+    --color-danger: 160 53 49;
+    --color-danger-hover: 131 42 40;
+    --color-danger-active: 105 33 31;
+    --color-on-danger: 255 255 255;
+    --color-scrim: 23 44 40;
+    --opacity-scrim: 44%;
+
+    --font-academy: "Vazirmatn", system-ui, "Segoe UI", Tahoma, sans-serif;
+    --text-page-title: 1.5rem;
+    --text-page-title-wide: 1.75rem;
+    --text-auth-title: 1.75rem;
+    --text-auth-title-wide: 2rem;
+    --text-section-title: 1.25rem;
+    --text-body: 1rem;
+    --text-label: 0.875rem;
+    --text-meta: 0.75rem;
+
+    --size-control: 2.75rem;
+    --width-sidebar: 14rem;
+    --width-content: 90rem;
+    --width-dialog: 32rem;
+    --width-dialog-wide: 44rem;
+
+    --radius-control: 0.375rem;
+    --radius-panel: 0.625rem;
+    --radius-dialog: 0.75rem;
+    --radius-badge: 0.25rem;
+    --shadow-raised: 0 1px 2px rgb(23 44 40 / 7%);
+    --shadow-overlay: 0 16px 40px rgb(23 44 40 / 18%);
+
+    --duration-press: 100ms;
+    --duration-surface: 140ms;
+    --duration-overlay: 180ms;
+    --ease-academy: cubic-bezier(.2, .8, .2, 1);
+  }
+
+  :root,
+  [lang|="en"] {
+    --leading-page-title: 2rem;
+    --leading-page-title-wide: 2.25rem;
+    --leading-auth-title: 2.25rem;
+    --leading-auth-title-wide: 2.5rem;
+    --leading-section-title: 1.75rem;
+    --leading-body: 1.5rem;
+    --leading-label: 1.25rem;
+    --leading-meta: 1.125rem;
+  }
+
+  [lang|="fa"] {
+    --leading-page-title: 2.25rem;
+    --leading-page-title-wide: 2.5rem;
+    --leading-auth-title: 2.5rem;
+    --leading-auth-title-wide: 2.75rem;
+    --leading-section-title: 2rem;
+    --leading-body: 1.75rem;
+    --leading-label: 1.5rem;
+    --leading-meta: 1.25rem;
+  }
+}

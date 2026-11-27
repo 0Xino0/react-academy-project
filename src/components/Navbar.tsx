@@ -5,6 +5,7 @@ import { useSession } from '../hooks/useSession';
 import { sessionStore } from '../services/session';
 import { logout } from '../services/api';
 import { useNavigate } from 'react-router-dom';
+import Button from './ui/Button';
 
 export default function Navbar() {
   const navigate = useNavigate();
@@ -45,14 +46,10 @@ export default function Navbar() {
                 <span className="text-sm text-gray-500 capitalize">({user.role})</span>
               </div>
               
-              <button
-                onClick={handleLogout}
-                disabled={loggingOut}
-                className="flex items-center space-x-1 px-4 py-2 rounded bg-red-500 text-white hover:bg-red-600 transition-colors"
-              >
-                <LogOut size={18} />
+              <Button onClick={handleLogout} disabled={loggingOut}>
+                <LogOut size={18} aria-hidden="true" />
                 <span>Logout</span>
-              </button>
+              </Button>
             </div>
           )}
         </div>
