@@ -1,52 +1,71 @@
-import { useId } from 'react';
-import { X } from 'lucide-react';
+import { useId, type RefObject } from 'react';
 import type { CourseFormData } from '../types/Courses';
+import Button from './ui/Button';
+import Dialog from './ui/Dialog';
 
 interface Props {
   mode: 'create' | 'edit';
   form: CourseFormData;
   busy: boolean;
   error: string | null;
+  returnFocusRef: RefObject<HTMLElement>;
+  fallbackFocusRef: RefObject<HTMLElement>;
   onField(field: keyof CourseFormData, value: string): void;
   onClose(): void;
   onSubmit(): void;
 }
 
-export default function CourseEditorDialog({ mode, form, busy, error, onField, onClose, onSubmit }: Props) {
-  const titleId = useId();
+const fieldClass = 'academy-focus mt-2 block min-h-control w-full rounded-control border border-control-border bg-surface px-3 py-2 text-body text-ink disabled:bg-disabled-surface disabled:text-ink-muted';
+
+export default function CourseEditorDialog({
+  mode, form, busy, error, returnFocusRef, fallbackFocusRef, onField, onClose, onSubmit,
+}: Props) {
   const nameId = useId();
   const levelId = useId();
   const descriptionId = useId();
-  return <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4">
-    <section role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy} className="bg-white rounded-lg max-w-md w-full p-6">
-      <div className="flex justify-between items-center mb-4">
-        <h2 id={titleId} className="text-xl font-semibold">{mode === 'create' ? 'Add New Course' : 'Edit Course'}</h2>
-        <button type="button" disabled={busy} onClick={onClose} aria-label="Close course form" className="text-gray-400 hover:text-gray-500">
-          <X className="w-6 h-6" />
-        </button>
-      </div>
-      <form onSubmit={event => { event.preventDefault(); onSubmit(); }} className="space-y-4">
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <div><label htmlFor={nameId} className="block text-sm font-medium text-gray-700">Name</label>
-          <input id={nameId} type="text" required maxLength={255} disabled={busy} value={form.title}
-            onChange={event => onField('title', event.target.value)}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" /></div>
-        <div><label htmlFor={levelId} className="block text-sm font-medium text-gray-700">Level</label>
-          <select id={levelId} required disabled={busy} value={form.level} onChange={event => onField('level', event.target.value)}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-            <option value="">Select Level</option><option value="Beginner">Beginner</option>
-            <option value="Intermediate">Intermediate</option><option value="Advanced">Advanced</option>
-          </select></div>
-        <div><label htmlFor={descriptionId} className="block text-sm font-medium text-gray-700">Description</label>
-          <textarea id={descriptionId} rows={4} disabled={busy} value={form.description}
-            onChange={event => onField('description', event.target.value)}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" /></div>
-        <div className="flex justify-end space-x-3 mt-6">
-          <button type="button" disabled={busy} onClick={onClose} className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50">Cancel</button>
-          <button type="submit" disabled={busy} className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
-            {busy ? 'Saving...' : mode === 'create' ? 'Add Course' : 'Save Changes'}</button>
+  const errorId = useId();
+
+  return (
+    <Dialog
+      title={mode === 'create' ? 'Add New Course' : 'Edit Course'}
+      closeLabel="Close course form"
+      busyMessage={busy ? 'Saving course...' : undefined}
+      returnFocusRef={returnFocusRef}
+      fallbackFocusRef={fallbackFocusRef}
+      onClose={onClose}
+    >
+      <form aria-describedby={error ? errorId : undefined} onSubmit={event => { event.preventDefault(); onSubmit(); }} className="space-y-4">
+        {error && (
+          <p id={errorId} role="alert" className="rounded-control border border-danger-border bg-danger-bg px-3 py-2 text-danger-fg [overflow-wrap:anywhere]">
+            {error}
+          </p>
+        )}
+        <div>
+          <label htmlFor={nameId} className="block text-label">Name</label>
+          <input id={nameId} type="text" dir="auto" required maxLength={255} disabled={busy} value={form.title}
+            onChange={event => onField('title', event.target.value)} className={fieldClass} />
+        </div>
+        <div>
+          <label htmlFor={levelId} className="block text-label">Level</label>
+          <select id={levelId} required disabled={busy} value={form.level} onChange={event => onField('level', event.target.value)} className={fieldClass}>
+            <option value="">Select Level</option>
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor={descriptionId} className="block text-label">Description</label>
+          <textarea id={descriptionId} rows={4} dir="auto" disabled={busy} value={form.description}
+            onChange={event => onField('description', event.target.value)} className={fieldClass + ' resize-y'} />
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          <Button disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {busy ? 'Saving...' : mode === 'create' ? 'Add Course' : 'Save Changes'}
+          </Button>
         </div>
       </form>
-    </section>
-  </div>;
+    </Dialog>
+  );
 }

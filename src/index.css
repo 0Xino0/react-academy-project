@@ -101,3 +101,16 @@
     --leading-meta: 1.25rem;
   }
 }
+
+@layer utilities {
+  .academy-focus:focus-visible {
+    outline: 2px solid rgb(var(--color-focus));
+    outline-offset: 2px;
+  }
+
+  @media (forced-colors: active) {
+    .academy-focus:focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}
