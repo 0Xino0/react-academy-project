@@ -1,32 +1,46 @@
+import { useEffect, useRef } from 'react';
 import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import Button from '../components/ui/Button';
 
 export default function Unauthorized() {
   const navigate = useNavigate();
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8 text-center">
-        <div className="flex justify-center mb-6">
-          <ShieldAlert className="w-16 h-16 text-red-500" />
-        </div>
-        
-        <h1 className="text-3xl font-bold text-gray-900 mb-4">
-          Access Denied
-        </h1>
-        
-        <p className="text-gray-600 mb-8">
-          You don't have permission to access this page. Please contact your administrator if you believe this is a mistake.
-        </p>
-        
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+    <main className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-8 font-academy text-body text-ink sm:px-6">
+      <section
+        aria-labelledby="denied-heading"
+        className="w-full max-w-md rounded-panel border border-divider bg-surface p-5 sm:p-8"
+      >
+        <span
+          aria-hidden="true"
+          className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-control bg-danger-bg text-danger-fg"
         >
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Go Back
-        </button>
-      </div>
-    </div>
+          <ShieldAlert className="h-5 w-5" />
+        </span>
+        <h1
+          ref={heading}
+          id="denied-heading"
+          tabIndex={-1}
+          aria-describedby="denied-description"
+          className="text-auth-title focus:outline-none sm:text-auth-title-wide"
+        >
+          Access denied
+        </h1>
+        <p id="denied-description" className="mt-2 text-ink-secondary">
+          Your account does not have permission to view this page. Contact your administrator if you think you should have access.
+        </p>
+
+        <Button variant="primary" className="mt-6 w-full sm:w-auto" onClick={() => navigate(-1)}>
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+          Go back
+        </Button>
+      </section>
+    </main>
   );
 }

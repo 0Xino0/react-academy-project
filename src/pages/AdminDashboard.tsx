@@ -1,75 +1,41 @@
-import Navbar from '../components/Navbar';
+import { ArrowRight, CalendarDays, Users, Wallet } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import AdminSidebar from '../components/AdminSidebar';
-import { useNavigate } from 'react-router-dom';
+import AppShell from '../components/AppShell';
+
+const shortcuts = [
+  { to: '/admin/schedule', label: 'Class schedule', icon: CalendarDays },
+  { to: '/admin/financial', label: 'Financial affairs', icon: Wallet },
+  { to: '/admin/classes', label: 'Classes', icon: Users },
+];
 
 export default function AdminDashboard() {
-  const navigate = useNavigate();
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      <div className="flex">
-        {/* Sidebar */}
-        <AdminSidebar />
+    <AppShell navigation={onNavigate => <AdminSidebar responsive onNavigate={onNavigate} />}>
+      <h1 className="text-page-title lg:text-page-title-wide">Dashboard</h1>
 
-        {/* Main Content */}
-        <div className="flex-1 p-8">
-          <h1 className="text-2xl font-semibold text-gray-900 mb-6">Dashboard</h1>
-          
-          <div className="mb-8">
-            <h2 className="text-lg font-medium text-gray-700 mb-4">Frequently used</h2>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {/* Creating class schedules */}
-              <button
-              onClick={() => navigate('/admin/schedule')}
+      <section aria-labelledby="dashboard-shortcuts" className="mt-6">
+        <h2 id="dashboard-shortcuts" className="text-section-title">Frequently used</h2>
+        <ul className="mt-3 grid gap-3 md:grid-cols-3 lg:gap-4">
+          {shortcuts.map(({ to, label, icon: Icon }) => (
+            <li key={to} className="min-w-0">
+              <Link
+                to={to}
+                className="academy-focus group flex h-full items-center gap-3 rounded-panel border border-divider bg-surface p-3 text-ink transition-colors duration-surface ease-academy hover:border-primary hover:bg-surface-hover active:bg-selected motion-reduce:transition-none lg:p-4"
               >
-              <div className="bg-white rounded-lg shadow-sm overflow-hidden hover:shadow-md transition-shadow">
-                <img 
-                  src="https://images.pexels.com/photos/6863175/pexels-photo-6863175.jpeg"
-                  alt="Schedule template"
-                  className="w-full h-48 object-cover"
-                />
-                <div className="p-4">
-                  <h3 className="text-lg font-medium text-gray-900">Creating class schedules</h3>
-                </div>
-              </div>
-              </button>
-
-              {/* Financial affairs */}
-              <button onClick={() => navigate('/admin/financial')}>
-              
-              <div className="bg-white rounded-lg shadow-sm overflow-hidden hover:shadow-md transition-shadow">
-                <img 
-                  src="https://images.pexels.com/photos/6863250/pexels-photo-6863250.jpeg"
-                  alt="Financial documents"
-                  className="w-full h-48 object-cover"
-                />
-                <div className="p-4">
-                  <h3 className="text-lg font-medium text-gray-900">Financial affairs</h3>
-                </div>
-              </div>
-              
-
-              </button>
-              {/* Creating class */}
-              <button
-              onClick={() => navigate('/admin/classes')}
-              >
-              <div className="bg-white rounded-lg shadow-sm overflow-hidden hover:shadow-md transition-shadow">
-                <img 
-                  src="https://images.pexels.com/photos/5905498/pexels-photo-5905498.jpeg"
-                  alt="Empty classroom"
-                  className="w-full h-48 object-cover"
-                />
-                <div className="p-4">
-                  <h3 className="text-lg font-medium text-gray-900">Creating class</h3>
-                </div>
-              </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-subtle text-primary"
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1 break-words text-label font-semibold">{label}</span>
+                <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-ink-secondary group-hover:text-primary" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </AppShell>
   );
 }

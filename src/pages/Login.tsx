@@ -182,6 +182,14 @@ export default function Login() {
             )}
           </Button>
         </form>
+        <Button
+          variant="secondary"
+          className="mt-3 w-full"
+          onClick={() => navigate('/register')}
+          disabled={loading}
+        >
+          Create an account
+        </Button>
       </section>
     </main>
   );

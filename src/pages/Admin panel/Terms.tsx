@@ -1,541 +1,326 @@
-import { useState, useEffect } from 'react';
-import { PlusCircle, Pencil, Trash2, X } from 'lucide-react';
-import Navbar from '../../components/Navbar';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import AdminSidebar from '../../components/AdminSidebar';
+import AppShell from '../../components/AppShell';
+import Button from '../../components/ui/Button';
+import Dialog from '../../components/ui/Dialog';
 import { getTerms, createTerm, updateTerm, deleteTerm } from '../../services/api';
-import { Term, TermFormData } from '../../types/Terms';
 import { academicErrorMessage } from '../../services/academics';
+import type { Term, TermFormData } from '../../types/Terms';
+
+type TermsList =
+  | { phase: 'loading' }
+  | { phase: 'error'; message: string }
+  | { phase: 'ready'; terms: Term[] };
+
+type TermDialog = { mode: 'create' } | { mode: 'edit' | 'delete'; term: Term };
+type RowAction = 'edit' | 'delete';
+type DateField = 'start_date' | 'end_date';
+
+const initialForm: TermFormData = {
+  year: 0,
+  season: '',
+  start_date: '',
+  end_date: '',
+  is_active: true,
+};
+
+const seasons = ['Spring', 'Summer', 'Fall', 'Winter'];
+const controlClass = 'academy-focus min-h-control w-full min-w-0 rounded-control border border-control-border bg-surface px-3 py-2 text-body text-ink disabled:bg-disabled-surface disabled:text-ink-muted';
+const dates: { field: DateField; label: string }[] = [
+  { field: 'start_date', label: 'Start date' },
+  { field: 'end_date', label: 'End date' },
+];
+
+function termName(term: Term) {
+  return [term.season.charAt(0).toUpperCase() + term.season.slice(1), term.year].join(' ');
+}
+
+function TermStatus({ active }: { active: boolean }) {
+  return (
+    <span className={`inline-flex rounded-badge border px-2 py-0.5 text-meta ${active
+      ? 'border-success-border bg-success-bg text-success-fg'
+      : 'border-divider bg-surface-subtle text-ink-secondary'}`}>
+      {active ? 'Active' : 'Inactive'}
+    </span>
+  );
+}
+
+function TermDate({ term, field }: { term: Term; field: DateField }) {
+  const display = term.display?.[field];
+  if (!display || display === '—') return <span>—</span>;
+
+  return <time lang="fa" dir="ltr" dateTime={term[field]} className="whitespace-nowrap tabular-nums">{display}</time>;
+}
+
+function TermActions({ term, disabled, onOpen }: {
+  term: Term;
+  disabled: boolean;
+  onOpen(action: RowAction, term: Term, trigger: HTMLButtonElement): void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      <Button variant="quiet" aria-label={'Edit term ' + termName(term)} disabled={disabled} onClick={event => onOpen('edit', term, event.currentTarget)}>
+        <Pencil size={16} aria-hidden="true" />
+        <span className="md:sr-only">Edit</span>
+      </Button>
+      <Button variant="quiet" aria-label={'Delete term ' + termName(term)} disabled={disabled} onClick={event => onOpen('delete', term, event.currentTarget)}>
+        <Trash2 size={16} aria-hidden="true" />
+        <span className="md:sr-only">Delete</span>
+      </Button>
+    </div>
+  );
+}
 
 export default function Terms() {
-  const [terms, setTerms] = useState<Term[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [selectedTerm, setSelectedTerm] = useState<Term | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [formData, setFormData] = useState<TermFormData>({
-    year: 0,
-    season: '',
-    start_date: '',
-    end_date: '',
-    is_active: true
-  });
+  const [list, setList] = useState<TermsList>({ phase: 'loading' });
+  const [dialog, setDialog] = useState<TermDialog | null>(null);
+  const [form, setForm] = useState<TermFormData>(initialForm);
+  const [busy, setBusy] = useState(false);
+  const [operationError, setOperationError] = useState<string | null>(null);
+  const requestVersion = useRef(0);
+  const submitting = useRef(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const returnFocusRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    fetchTerms();
+  const reload = useCallback(async (showLoading = true) => {
+    const version = ++requestVersion.current;
+    if (showLoading) setList({ phase: 'loading' });
+
+    try {
+      const { terms } = await getTerms();
+      if (version === requestVersion.current) setList({ phase: 'ready', terms });
+    } catch (error) {
+      if (version === requestVersion.current) {
+        setList({ phase: 'error', message: academicErrorMessage(error, 'Could not load terms.') });
+      }
+    }
   }, []);
 
-  const fetchTerms = async () => {
+  useEffect(() => {
+    void reload();
+    return () => { requestVersion.current += 1; };
+  }, [reload]);
+
+  const openCreate = (trigger: HTMLButtonElement) => {
+    returnFocusRef.current = trigger;
+    setForm(initialForm);
+    setOperationError(null);
+    setDialog({ mode: 'create' });
+  };
+
+  const openRowAction = (action: RowAction, term: Term, trigger: HTMLButtonElement) => {
+    returnFocusRef.current = trigger;
+    setOperationError(null);
+    if (action === 'edit') {
+      setForm({
+        year: term.year,
+        season: term.season,
+        start_date: term.start_date,
+        end_date: term.end_date,
+        is_active: term.is_active,
+      });
+    }
+    setDialog({ mode: action, term });
+  };
+
+  const closeDialog = () => {
+    if (!submitting.current) setDialog(null);
+  };
+
+  const updateField = <Field extends keyof TermFormData>(field: Field, value: TermFormData[Field]) => {
+    setForm(current => ({ ...current, [field]: value }));
+  };
+
+  const performOperation = async () => {
+    if (!dialog || submitting.current) return;
+
+    submitting.current = true;
+    setBusy(true);
+    setOperationError(null);
+    const fallback = dialog.mode === 'delete' ? 'Could not delete the term.'
+      : dialog.mode === 'edit' ? 'Could not update the term.' : 'Could not create the term.';
     try {
-      setIsLoading(true);
-      setError(null);
-      const response = await getTerms();
-      if (response.terms) {
-        setTerms(response.terms);
-      } else {
-        setTerms([]);
-        setError('No terms data received from the server');
-      }
-    } catch (err) {
-      setError('Failed to fetch terms. Please try again later.');
-      console.error('Error fetching terms:', err);
-      setTerms([]);
+      const response = dialog.mode === 'delete' ? await deleteTerm(dialog.term.id)
+        : dialog.mode === 'edit' ? await updateTerm(dialog.term.id, form)
+          : await createTerm(form);
+      if (!response.status) throw new Error(response.message || fallback);
+
+      await reload(false);
+      setDialog(null);
+    } catch (error) {
+      setOperationError(academicErrorMessage(error, fallback));
     } finally {
-      setIsLoading(false);
+      submitting.current = false;
+      setBusy(false);
     }
   };
 
-  const handleEdit = (term: Term) => {
-    setSelectedTerm(term);
-    setFormData({
-      year: term.year,
-      season: term.season,
-      start_date: term.start_date,
-      end_date: term.end_date,
-      is_active: term.is_active
-    });
-    setIsEditModalOpen(true);
-  };
-
-  const handleUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedTerm) return;
-
-    setIsSubmitting(true);
-    setFormError(null);
-
-    try {
-      const response = await updateTerm(selectedTerm.id, formData);
-      if (response.status) {
-        // Close modal and refresh terms list
-        setIsEditModalOpen(false);
-        await fetchTerms();
-        // Reset form
-        setFormData({
-          year: 0,
-          season: '',
-          start_date: '',
-          end_date: '',
-          is_active: true
-        });
-        setSelectedTerm(null);
-      } else {
-        setFormError(response.message || 'Failed to update term');
-      }
-    } catch (err) {
-      setFormError(academicErrorMessage(err, 'An error occurred while updating the term'));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setFormError(null);
-
-    try {
-      const response = await createTerm(formData);
-      if (response.status) {
-        // Close modal and refresh terms list
-        setIsAddModalOpen(false);
-        await fetchTerms();
-        // Reset form
-        setFormData({
-          year: 0,
-          season: '',
-          start_date: '',
-          end_date: '',
-          is_active: true
-        });
-      } else {
-        setFormError(response.message || 'Failed to create term');
-      }
-    } catch (err) {
-      setFormError(academicErrorMessage(err, 'An error occurred while creating the term'));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteClick = (term: Term) => {
-    setSelectedTerm(term);
-    setDeleteError(null);
-    setIsDeleteModalOpen(true);
-  };
-
-  const handleDelete = async () => {
-    if (!selectedTerm) return;
-
-    setIsSubmitting(true);
-    setDeleteError(null);
-
-    try {
-      const response = await deleteTerm(selectedTerm.id);
-      if (response.status) {
-        // Close modal and refresh terms list
-        setIsDeleteModalOpen(false);
-        await fetchTerms();
-        setSelectedTerm(null);
-      } else {
-        setDeleteError(response.message || 'Failed to delete term');
-      }
-    } catch (err) {
-      setDeleteError(academicErrorMessage(err, 'An error occurred while deleting the term'));
-    } finally {
-      setIsSubmitting(false);
-    }
+  const submitEditor = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void performOperation();
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      <div className="flex">
-        <AdminSidebar />
-        
-        <div className="flex-1 p-8">
-          <div className="flex justify-between items-center mb-6">
-            <h1 className="text-2xl font-semibold text-gray-900">Terms</h1>
-            <button 
-              onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-            >
-              <PlusCircle className="w-5 h-5 mr-2" />
-              Add Term
-            </button>
-          </div>
-
-          {error && (
-            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-md">
-              <p className="text-sm text-red-600">{error}</p>
-            </div>
-          )}
-
-          {isLoading ? (
-            <div className="flex justify-center items-center h-64">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
-            </div>
-          ) : terms.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-gray-500">No terms found</p>
-            </div>
-          ) : (
-            <div className="bg-white shadow-sm rounded-lg overflow-hidden">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Year
-                    </th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Season
-                    </th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Start Date
-                    </th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      End Date
-                    </th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {terms.map((term) => (
-                    <tr key={term.id}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        {term.year}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {term.season.charAt(0).toUpperCase() + term.season.slice(1)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
-                        {term.display?.start_date ?? '—'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
-                        {term.display?.end_date ?? '—'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                          term.is_active 
-                            ? 'bg-green-100 text-green-800' 
-                            : 'bg-red-100 text-gray-800'
-                        }`}>
-                          {term.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 space-x-2">
-                        <button 
-                          onClick={() => handleEdit(term)}
-                          className="text-indigo-600 hover:text-indigo-900"
-                        >
-                          <Pencil className="w-5 h-5" />
-                        </button>
-                        <button 
-                          onClick={() => handleDeleteClick(term)}
-                          className="text-red-600 hover:text-red-900"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+    <AppShell navigation={onNavigate => <AdminSidebar responsive onNavigate={onNavigate} />}>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h1 ref={headingRef} id="terms-heading" tabIndex={-1} className="text-page-title lg:text-page-title-wide">Terms</h1>
+        <Button variant="primary" disabled={busy} onClick={event => openCreate(event.currentTarget)}>
+          <Plus size={20} aria-hidden="true" />
+          Add term
+        </Button>
       </div>
 
-      {/* Add Term Modal */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">Add New Term</h2>
-              <button 
-                onClick={() => {
-                  setIsAddModalOpen(false);
-                  setFormError(null);
-                }} 
-                className="text-gray-400 hover:text-gray-500"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            
-            {formError && (
-              <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-md">
-                <p className="text-sm text-red-600">{formError}</p>
-              </div>
-            )}
-            
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Year</label>
+      {list.phase === 'loading' ? (
+        <div className="rounded-panel border border-divider bg-surface p-4 sm:p-6">
+          <p role="status" className="text-ink-secondary">Loading terms…</p>
+        </div>
+      ) : list.phase === 'error' ? (
+        <div className="space-y-3 rounded-panel border border-danger-border bg-danger-bg p-4 text-danger-fg sm:p-6">
+          <p role="alert" className="[overflow-wrap:anywhere]">{list.message}</p>
+          <Button onClick={() => {
+            headingRef.current?.focus();
+            void reload();
+          }}>Retry</Button>
+        </div>
+      ) : list.terms.length === 0 ? (
+        <div className="rounded-panel border border-divider bg-surface p-4 sm:p-6">
+          <h2 className="text-section-title">No terms found</h2>
+          <p className="mt-2 text-ink-secondary">Add a term to get started.</p>
+        </div>
+      ) : (
+        <div className="rounded-panel border border-divider bg-surface">
+          <ul aria-label="Terms" className="divide-y divide-divider md:hidden">
+            {list.terms.map(term => (
+              <li key={term.id} className="space-y-3 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-section-title [overflow-wrap:anywhere]"><bdi>{termName(term)}</bdi></h2>
+                  <TermStatus active={term.is_active} />
+                </div>
+                <dl className="grid grid-cols-2 gap-3">
+                  {dates.map(({ field, label }) => (
+                    <div key={field}>
+                      <dt className="text-label text-ink-secondary">{label}</dt>
+                      <dd><TermDate term={term} field={field} /></dd>
+                    </div>
+                  ))}
+                </dl>
+                <TermActions term={term} disabled={busy} onOpen={openRowAction} />
+              </li>
+            ))}
+          </ul>
+          <table aria-labelledby="terms-heading" className="hidden w-full table-fixed border-collapse md:table">
+            <colgroup>
+              <col />
+              <col className="w-[20%]" />
+              <col className="w-[20%]" />
+              <col className="w-[16%]" />
+              <col className="w-[7.5rem]" />
+            </colgroup>
+            <thead className="border-b border-divider bg-surface-subtle text-ink-secondary">
+              <tr>
+                <th scope="col" className="rounded-ss-panel px-4 py-3 text-start text-label font-semibold">Term</th>
+                {dates.map(({ field, label }) => (
+                  <th key={field} scope="col" className="px-3 py-3 text-start text-label font-semibold">{label}</th>
+                ))}
+                <th scope="col" className="px-3 py-3 text-start text-label font-semibold">Status</th>
+                <th scope="col" className="rounded-se-panel px-3 py-3 text-start text-label font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-divider">
+              {list.terms.map(term => (
+                <tr key={term.id}>
+                  <th scope="row" className="px-4 py-2 text-start text-label font-semibold"><bdi className="[overflow-wrap:anywhere]">{termName(term)}</bdi></th>
+                  {dates.map(({ field }) => (
+                    <td key={field} className="px-3 py-2 text-label text-ink-secondary"><TermDate term={term} field={field} /></td>
+                  ))}
+                  <td className="px-3 py-2"><TermStatus active={term.is_active} /></td>
+                  <td className="px-3 py-2"><TermActions term={term} disabled={busy} onOpen={openRowAction} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {dialog?.mode === 'delete' && (
+        <Dialog
+          title="Delete term"
+          closeLabel="Close term deletion"
+          busyMessage={busy ? 'Deleting term…' : undefined}
+          returnFocusRef={returnFocusRef}
+          fallbackFocusRef={headingRef}
+          onClose={closeDialog}
+        >
+          <p lang="fa" dir="rtl" className="mb-4 rounded-control border border-warning-border bg-warning-bg px-3 py-2 text-warning-fg">
+            حذف منطقی ترم «<bdi lang="en">{dialog.term.year} - {dialog.term.season}</bdi>» تمام کلاس‌ها و برنامه‌های وابسته را غیرفعال و ثبت‌نام‌های فعال آن‌ها را لغو می‌کند. مانده همان کلاس‌ها بخشوده می‌شود؛ اصل مبالغ، پرداخت‌ها و نمره‌ها در سوابق باقی می‌مانند.
+          </p>
+          {operationError && <p role="alert" className="mb-4 text-danger-fg [overflow-wrap:anywhere]">{operationError}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button data-dialog-initial-focus disabled={busy} onClick={closeDialog}>Cancel</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void performOperation()}>
+              {busy ? 'Deleting…' : 'Delete term'}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+
+      {dialog && dialog.mode !== 'delete' && (
+        <Dialog
+          title={dialog.mode === 'create' ? 'Add new term' : <>Edit term — <bdi>{termName(dialog.term)}</bdi></>}
+          closeLabel="Close term editor"
+          busyMessage={busy ? 'Saving term…' : undefined}
+          returnFocusRef={returnFocusRef}
+          fallbackFocusRef={headingRef}
+          onClose={closeDialog}
+        >
+          <form onSubmit={submitEditor} className="space-y-4">
+            {operationError && <p role="alert" className="text-danger-fg [overflow-wrap:anywhere]">{operationError}</p>}
+            <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <label className="min-w-0 space-y-1">
+                <span className="block text-label">Year</span>
                 <input
                   type="number"
+                  inputMode="numeric"
+                  name="year"
                   required
-                  placeholder="Enter year (e.g., 1404)"
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.year || ''}
-                  onChange={(e) => setFormData({ ...formData, year: parseInt(e.target.value) || 0 })}
+                  data-dialog-initial-focus
+                  placeholder="e.g. 1405"
+                  className={controlClass}
+                  value={form.year || ''}
+                  onChange={event => updateField('year', Number.parseInt(event.target.value, 10) || 0)}
                 />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Season</label>
-                <select
-                  required
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.season}
-                  onChange={(e) => setFormData({ ...formData, season: e.target.value })}
-                >
+              </label>
+              <label className="min-w-0 space-y-1">
+                <span className="block text-label">Season</span>
+                <select name="season" required className={controlClass} value={form.season} onChange={event => updateField('season', event.target.value)}>
                   <option value="">Select a season</option>
-                  <option value="spring">Spring</option>
-                  <option value="summer">Summer</option>
-                  <option value="fall">Fall</option>
-                  <option value="winter">Winter</option>
+                  {seasons.map(season => <option key={season} value={season.toLowerCase()}>{season}</option>)}
                 </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Start Date</label>
-                <input
-                  type="date"
-                  required
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.start_date}
-                  onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">End Date</label>
-                <input
-                  type="date"
-                  required
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.end_date}
-                  onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Status</label>
-                <select
-                  required
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.is_active ? 'active' : 'inactive'}
-                  onChange={(e) => setFormData({ ...formData, is_active: e.target.value === 'active' })}
-                >
+              </label>
+              {dates.map(({ field, label }) => (
+                <label key={field} className="min-w-0 space-y-1">
+                  <span className="block text-label">{label}</span>
+                  <input type="date" name={field} required className={controlClass} value={form[field]} onChange={event => updateField(field, event.target.value)} />
+                </label>
+              ))}
+              <label className="min-w-0 space-y-1">
+                <span className="block text-label">Status</span>
+                <select name="is_active" required className={controlClass} value={form.is_active ? 'active' : 'inactive'} onChange={event => updateField('is_active', event.target.value === 'active')}>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
-              </div>
-
-              <div className="flex justify-end space-x-3 mt-6">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAddModalOpen(false);
-                    setFormError(null);
-                  }}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
-                  disabled={isSubmitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting ? 'Creating...' : 'Add Term'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              </label>
+            </fieldset>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button disabled={busy} onClick={closeDialog}>Cancel</Button>
+              <Button type="submit" variant="primary" disabled={busy}>
+                {busy ? 'Saving…' : dialog.mode === 'create' ? 'Add term' : 'Update term'}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
       )}
-
-      {/* Edit Term Modal */}
-      {isEditModalOpen && selectedTerm && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">Edit Term</h2>
-              <button 
-                onClick={() => {
-                  setIsEditModalOpen(false);
-                  setFormError(null);
-                  setSelectedTerm(null);
-                }} 
-                className="text-gray-400 hover:text-gray-500"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            
-            {formError && (
-              <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-md">
-                <p className="text-sm text-red-600">{formError}</p>
-              </div>
-            )}
-            
-            <form onSubmit={handleUpdate} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Year</label>
-                <input
-                  type="number"
-                  required
-                  placeholder="Enter year (e.g., 1404)"
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.year || ''}
-                  onChange={(e) => setFormData({ ...formData, year: parseInt(e.target.value) || 0 })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Season</label>
-                <select
-                  required
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.season}
-                  onChange={(e) => setFormData({ ...formData, season: e.target.value })}
-                >
-                  <option value="">Select a season</option>
-                  <option value="spring">Spring</option>
-                  <option value="summer">Summer</option>
-                  <option value="fall">Fall</option>
-                  <option value="winter">Winter</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Start Date</label>
-                <input
-                  type="date"
-                  required
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.start_date}
-                  onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">End Date</label>
-                <input
-                  type="date"
-                  required
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.end_date}
-                  onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Status</label>
-                <select
-                  required
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                  value={formData.is_active ? 'active' : 'inactive'}
-                  onChange={(e) => setFormData({ ...formData, is_active: e.target.value === 'active' })}
-                >
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
-
-              <div className="flex justify-end space-x-3 mt-6">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsEditModalOpen(false);
-                    setFormError(null);
-                    setSelectedTerm(null);
-                  }}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
-                  disabled={isSubmitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting ? 'Updating...' : 'Update Term'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {isDeleteModalOpen && selectedTerm && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">Delete Term</h2>
-              <button 
-                onClick={() => {
-                  setIsDeleteModalOpen(false);
-                  setDeleteError(null);
-                  setSelectedTerm(null);
-                }} 
-                className="text-gray-400 hover:text-gray-500"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            
-            {deleteError && (
-              <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-md">
-                <p className="text-sm text-red-600">{deleteError}</p>
-              </div>
-            )}
-            
-            <div className="mb-6">
-              <p className="text-gray-600">
-                حذف منطقی ترم «{selectedTerm.year} - {selectedTerm.season}» تمام کلاس‌ها و برنامه‌های وابسته را غیرفعال و ثبت‌نام‌های فعال آن‌ها را لغو می‌کند. مانده همان کلاس‌ها بخشوده می‌شود؛ اصل مبالغ، پرداخت‌ها و نمره‌ها در سوابق باقی می‌مانند.
-              </p>
-            </div>
-
-            <div className="flex justify-end space-x-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsDeleteModalOpen(false);
-                  setDeleteError(null);
-                  setSelectedTerm(null);
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
-                disabled={isSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={isSubmitting}
-                className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSubmitting ? 'Deleting...' : 'Delete Term'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </AppShell>
   );
 }

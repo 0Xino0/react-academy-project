@@ -1,16 +1,87 @@
-// src/pages/Register.tsx
-import { useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { register } from '../services/api'; // register returns AuthApiResponse
-import toast from 'react-hot-toast';
-import { UserPlus } from 'lucide-react';
-import { sessionStore } from '../services/session';
 import axios from 'axios';
+import { UserPlus } from 'lucide-react';
+import toast from 'react-hot-toast';
+import Button from '../components/ui/Button';
+import { register } from '../services/api';
+import { sessionStore } from '../services/session';
+import type { RegisterData } from '../types/auth';
+
+type RegisterField = keyof RegisterData;
+type FieldErrors = Partial<Record<RegisterField, string>>;
+type RegisterFeedback = { fields?: FieldErrors; form?: string };
+type RegisterErrorResponse = { message?: unknown; errors?: Record<string, unknown> };
+
+const fields: ReadonlyArray<{
+  name: RegisterField;
+  label: string;
+  type: 'text' | 'tel' | 'email' | 'password';
+  autoComplete?: string;
+  hint?: string;
+  halfWidth?: boolean;
+}> = [
+  { name: 'national_id', label: 'National ID', type: 'text' },
+  { name: 'first_name', label: 'First name', type: 'text', autoComplete: 'given-name', halfWidth: true },
+  { name: 'last_name', label: 'Last name', type: 'text', autoComplete: 'family-name', halfWidth: true },
+  { name: 'phone', label: 'Phone number', type: 'tel', autoComplete: 'tel', hint: 'Start with +98.' },
+  { name: 'email', label: 'Email address', type: 'email', autoComplete: 'email' },
+  { name: 'password', label: 'Password', type: 'password', autoComplete: 'new-password' },
+  { name: 'password_confirmation', label: 'Confirm password', type: 'password', autoComplete: 'new-password' },
+];
+
+const inputClasses =
+  'academy-focus block min-h-control w-full rounded-control border bg-surface px-3 py-2 text-body text-ink';
+const passwordMismatch = 'Passwords do not match.';
+const registrationFailed = 'Registration failed. Please try again.';
+
+function readRegisterError(error: unknown, submitted: RegisterData, current: FormData): RegisterFeedback {
+  if (!axios.isAxiosError<RegisterErrorResponse>(error)) {
+    return { form: error instanceof Error && error.message ? error.message : registrationFailed };
+  }
+
+  if (error.code === 'ERR_NETWORK') {
+    return { form: 'Could not reach the server. Check your connection and try again.' };
+  }
+
+  const { status, data } = error.response ?? {};
+  const message = typeof data?.message === 'string' ? data.message.trim() : '';
+
+  if (status === 422) {
+    const fieldErrors: FieldErrors = {};
+    let hasFieldErrors = false;
+
+    for (const { name } of fields) {
+      const value = data?.errors?.[name];
+      const messages = Array.isArray(value) ? value : [value];
+      const text = messages
+        .filter((entry): entry is string => typeof entry === 'string')
+        .map(entry => entry.trim())
+        .filter(Boolean)
+        .join(' ');
+
+      if (text) {
+        hasFieldErrors = true;
+        if (current.get(name) === submitted[name]) fieldErrors[name] = text;
+      }
+    }
+
+    if (Object.keys(fieldErrors).length) return { fields: fieldErrors };
+    if (hasFieldErrors) return { form: 'Check your updated details and try again.' };
+    return { form: message || 'Check your registration details and try again.' };
+  }
+
+  if (status && status >= 500) {
+    return { form: 'Server error. Please try again later.' };
+  }
+
+  return { form: message || registrationFailed };
+}
 
 export default function Register() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<RegisterData>({
     national_id: '',
     first_name: '',
     last_name: '',
@@ -19,200 +90,133 @@ export default function Register() {
     password: '',
     password_confirmation: '',
   });
+  const [feedback, setFeedback] = useState<RegisterFeedback>({});
+  const form = useRef<HTMLFormElement>(null);
+  const errorMessage = useRef<HTMLParagraphElement>(null);
+  const submitting = useRef(false);
+  const pendingFocus = useRef<RegisterField | 'form' | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (loading || !target) return;
+
+    if (target === 'form') {
+      errorMessage.current?.focus();
+    } else {
+      const control = form.current?.elements.namedItem(target);
+      if (control instanceof HTMLInputElement) control.focus();
+    }
+
+    pendingFocus.current = null;
+  }, [feedback, loading]);
+
+  const showFeedback = (next: RegisterFeedback) => {
+    pendingFocus.current = fields.find(({ name }) => next.fields?.[name])?.name ?? 'form';
+    setFeedback(next);
+  };
+
+  const updateField = (name: RegisterField, value: string) => {
+    setFormData(current => ({ ...current, [name]: value }));
+    setFeedback(current => {
+      const clearMismatch = name === 'password' && current.fields?.password_confirmation === passwordMismatch;
+      if (!current.fields?.[name] && !clearMismatch) return current;
+
+      const remaining = { ...current.fields };
+      delete remaining[name];
+      if (clearMismatch) delete remaining.password_confirmation;
+      return { ...current, fields: remaining };
+    });
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting.current) return;
+
+    const fieldErrors: FieldErrors = {};
+    if (!formData.phone.startsWith('+98')) fieldErrors.phone = 'Phone number must start with +98.';
+    if (formData.password !== formData.password_confirmation) fieldErrors.password_confirmation = passwordMismatch;
+    if (Object.keys(fieldErrors).length) {
+      showFeedback({ fields: fieldErrors });
+      return;
+    }
+
+    const submittedForm = event.currentTarget;
+    submitting.current = true;
     setLoading(true);
-
-    // Basic form validation (remains the same)
-    if (!formData.phone.startsWith('+98')) {
-      toast.error('Phone number must start with +98');
-      setLoading(false);
-      return;
-    }
-    if (formData.password !== formData.password_confirmation) {
-      toast.error('Passwords do not match');
-      setLoading(false);
-      return;
-    }
+    setFeedback({});
 
     try {
-      const apiResponse = await register(formData); // Expects AuthApiResponse
-      // console.log('Register API Raw Response:', apiResponse);
-
-      // Store token and transformed user data
+      const apiResponse = await register(formData);
       sessionStore.saveAuth(apiResponse);
       toast.success('Registration successful!');
       navigate('/main-panel', { replace: true });
     } catch (error) {
-      console.error('Register Page Submit Error:', error);
-      if (axios.isAxiosError<{ message?: string; errors?: Record<string, string[]> }>(error)) {
-        const errors = error.response?.data?.errors;
-        if (error.response?.status === 422 && errors) {
-          Object.values(errors).flat().forEach(message => toast.error(message));
-        } else {
-          toast.error(error.response?.data?.message || 'Registration failed. Please try again.');
-        }
-      } else {
-        toast.error(error instanceof Error ? error.message : 'Registration failed. Please try again.');
-      }
+      showFeedback(readRegisterError(error, formData, new FormData(submittedForm)));
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
 
-  // ... JSX for the form (no changes needed here)
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+    <main className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-8 font-academy text-body text-ink sm:px-6">
+      <section
+        aria-labelledby="register-heading"
+        className="w-full max-w-lg rounded-panel border border-divider bg-surface p-5 sm:p-8"
+      >
+        <h1 id="register-heading" className="mb-6 text-auth-title sm:text-auth-title-wide">
           Create your account
-        </h2>
-      </div>
+        </h1>
+        <p className="sr-only" role="status">{loading ? 'Creating account…' : ''}</p>
+        <form ref={form} className="grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit} aria-busy={loading}>
+          {feedback.form && (
+            <p
+              ref={errorMessage}
+              role="alert"
+              tabIndex={-1}
+              className="academy-focus rounded-control border border-danger-border bg-danger-bg px-3 py-2 text-body text-danger-fg [overflow-wrap:anywhere] sm:col-span-2"
+            >
+              {feedback.form}
+            </p>
+          )}
+          {fields.map(({ name, label, type, autoComplete, hint, halfWidth }) => {
+            const error = feedback.fields?.[name];
+            const hintId = hint ? `register-${name}-hint` : undefined;
+            const errorId = error ? `register-${name}-error` : undefined;
+            const description = [errorId, hintId].filter(Boolean).join(' ') || undefined;
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            <div>
-              <label htmlFor="national_id" className="block text-sm font-medium text-gray-700">
-                National ID
-              </label>
-              <div className="mt-1">
+            return (
+              <div key={name} className={halfWidth ? 'min-w-0 space-y-1.5' : 'min-w-0 space-y-1.5 sm:col-span-2'}>
+                <label htmlFor={name} className="block text-label">{label}</label>
                 <input
-                  id="national_id"
-                  name="national_id"
-                  type="text"
+                  id={name}
+                  name={name}
+                  type={type}
+                  autoComplete={autoComplete}
                   required
-                  value={formData.national_id}
-                  onChange={(e) => setFormData({ ...formData, national_id: e.target.value })}
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                  value={formData[name]}
+                  onChange={event => updateField(name, event.target.value)}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={description}
+                  className={inputClasses + (error ? ' border-danger-border' : ' border-control-border')}
                 />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="first_name" className="block text-sm font-medium text-gray-700">
-                  First Name
-                </label>
-                <div className="mt-1">
-                  <input
-                    id="first_name"
-                    name="first_name"
-                    type="text"
-                    required
-                    value={formData.first_name}
-                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
-                    className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="last_name" className="block text-sm font-medium text-gray-700">
-                  Last Name
-                </label>
-                <div className="mt-1">
-                  <input
-                    id="last_name"
-                    name="last_name"
-                    type="text"
-                    required
-                    value={formData.last_name}
-                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
-                    className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="phone" className="block text-sm font-medium text-gray-700">
-                Phone Number (start with +98)
-              </label>
-              <div className="mt-1">
-                <input
-                  id="phone"
-                  name="phone"
-                  type="tel"
-                  required
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                Email address
-              </label>
-              <div className="mt-1">
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  required
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700">
-                Password
-              </label>
-              <div className="mt-1">
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  required
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="password_confirmation" className="block text-sm font-medium text-gray-700">
-                Confirm Password
-              </label>
-              <div className="mt-1">
-                <input
-                  id="password_confirmation"
-                  name="password_confirmation"
-                  type="password"
-                  required
-                  value={formData.password_confirmation}
-                  onChange={(e) => setFormData({ ...formData, password_confirmation: e.target.value })}
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex justify-center items-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
-              >
-                {loading ? (
-                  'Creating account...'
-                ) : (
-                  <>
-                    <UserPlus className="w-4 h-4 mr-2" />
-                    Create Account
-                  </>
+                {hint && <p id={hintId} className="text-label text-ink-secondary">{hint}</p>}
+                {error && (
+                  <p id={errorId} className="text-body text-danger-fg [overflow-wrap:anywhere]">{error}</p>
                 )}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+              </div>
+            );
+          })}
+          <Button type="submit" variant="primary" disabled={loading} className="w-full sm:col-span-2">
+            {loading ? 'Creating account…' : (
+              <>
+                <UserPlus aria-hidden="true" className="h-5 w-5" />
+                Create account
+              </>
+            )}
+          </Button>
+        </form>
+      </section>
+    </main>
   );
 }
