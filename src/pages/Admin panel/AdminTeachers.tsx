@@ -1,81 +1,285 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Pencil, Plus, RefreshCw, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import Navbar from '../../components/Navbar';
 import AdminSidebar from '../../components/AdminSidebar';
+import AppShell from '../../components/AppShell';
+import Button from '../../components/ui/Button';
+import Dialog from '../../components/ui/Dialog';
+import { useSession } from '../../hooks/useSession';
 import { getTeachers, updateTeacherSalary, deleteTeacher } from '../../services/api';
 import { peopleError } from '../../services/people';
 import type { ApiTeacher } from '../../types/teachers';
-import { useSession } from '../../hooks/useSession';
+
+type TeachersList =
+  | { phase: 'loading' }
+  | { phase: 'error'; message: string }
+  | { phase: 'ready'; teachers: ApiTeacher[] };
+
+type Action = 'salary' | 'deactivate';
+
+function teacherName({ user }: ApiTeacher) {
+  return `${user.first_name} ${user.last_name}`.trim();
+}
+
+function TeacherContact({ teacher }: { teacher: ApiTeacher }) {
+  return (
+    <dl className="space-y-1 text-ink-secondary">
+      <dt className="sr-only">Phone</dt>
+      <dd><bdi dir="ltr" className="tabular-nums [overflow-wrap:anywhere]">{teacher.user.phone}</bdi></dd>
+      <dt className="sr-only">Email</dt>
+      <dd><bdi dir="ltr" className="[overflow-wrap:anywhere]">{teacher.user.email}</bdi></dd>
+    </dl>
+  );
+}
+
+function TeacherSalary({ salary }: { salary: ApiTeacher['salary'] }) {
+  if (salary === null) return <span className="text-ink-secondary">Not set</span>;
+
+  return <bdi dir="ltr" className="tabular-nums [overflow-wrap:anywhere]">{salary}</bdi>;
+}
+
+function TeacherActions({ teacher, disabled, onOpen }: {
+  teacher: ApiTeacher;
+  disabled: boolean;
+  onOpen(teacher: ApiTeacher, mode: Action, trigger: HTMLButtonElement): void;
+}) {
+  const name = teacherName(teacher);
+
+  return (
+    <div className="flex flex-wrap gap-1">
+      <Button
+        variant="quiet"
+        aria-label={'Edit salary for ' + name}
+        title="Edit salary"
+        disabled={disabled}
+        onClick={event => onOpen(teacher, 'salary', event.currentTarget)}
+      >
+        <Pencil size={16} aria-hidden="true" />
+        <span className="md:sr-only">Edit salary</span>
+      </Button>
+      <Button
+        variant="quiet"
+        aria-label={'Deactivate profile for ' + name}
+        title="Deactivate profile"
+        disabled={disabled}
+        onClick={event => onOpen(teacher, 'deactivate', event.currentTarget)}
+      >
+        <UserX size={16} aria-hidden="true" />
+        <span className="md:sr-only">Deactivate profile</span>
+      </Button>
+    </div>
+  );
+}
 
 export default function Teachers() {
   const userId = useSession()?.user.id;
   const version = useRef(0);
-  const [teachers, setTeachers] = useState<ApiTeacher[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<{ teacher: ApiTeacher; mode: 'salary' | 'deactivate' } | null>(null);
+  const submitting = useRef(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const returnFocusRef = useRef<HTMLButtonElement | null>(null);
+  const [list, setList] = useState<TeachersList>({ phase: 'loading' });
+  const [selected, setSelected] = useState<{ teacher: ApiTeacher; mode: Action } | null>(null);
   const [salary, setSalary] = useState('');
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const pendingLabel = selected?.mode === 'deactivate' ? 'Deactivating profile…' : 'Saving salary…';
+
   useEffect(() => {
     const current = ++version.current;
-    setTeachers([]); setSelected(null); setError(null); setFormError(null); setLoading(true); setBusy(false);
-    getTeachers().then(response => { if (current === version.current) setTeachers(response.data); })
-      .catch(error => { if (current === version.current) setError(peopleError(error)); })
-      .finally(() => { if (current === version.current) setLoading(false); });
+    submitting.current = false;
+    setList({ phase: 'loading' });
+    setSelected(null);
+    setFormError(null);
+    setBusy(false);
+
+    getTeachers().then(response => {
+      if (current === version.current) setList({ phase: 'ready', teachers: response.data });
+    }).catch(error => {
+      if (current === version.current) setList({ phase: 'error', message: peopleError(error) });
+    });
+
     return () => { version.current += 1; };
   }, [revision, userId]);
-  const open = (teacher: ApiTeacher, mode: 'salary' | 'deactivate') => {
-    setSelected({ teacher, mode }); setSalary(teacher.salary ?? ''); setFormError(null);
+
+  const reload = () => {
+    headingRef.current?.focus();
+    setRevision(value => value + 1);
   };
-  const submit = async (event: React.FormEvent) => {
+
+  const open = (teacher: ApiTeacher, mode: Action, trigger: HTMLButtonElement) => {
+    returnFocusRef.current = trigger;
+    setSelected({ teacher, mode });
+    setSalary(teacher.salary ?? '');
+    setFormError(null);
+  };
+
+  const close = () => {
+    if (!submitting.current) setSelected(null);
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selected || busy) return;
+    if (!selected || submitting.current || list.phase !== 'ready') return;
+
     const current = version.current;
     const { teacher, mode } = selected;
-    setBusy(true); setFormError(null);
+    submitting.current = true;
+    setBusy(true);
+    setFormError(null);
+
     try {
       if (mode === 'salary') {
         const response = await updateTeacherSalary(teacher.id, { salary });
         if (current !== version.current) return;
-        setTeachers(rows => rows.map(row => row.id === teacher.id ? response.data : row));
+        setList({ phase: 'ready', teachers: list.teachers.map(row => row.id === teacher.id ? response.data : row) });
         toast.success('Teacher salary updated.');
       } else {
         await deleteTeacher(teacher.id);
         if (current !== version.current) return;
-        setTeachers(rows => rows.filter(row => row.id !== teacher.id));
+        setList({ phase: 'ready', teachers: list.teachers.filter(row => row.id !== teacher.id) });
         toast.success('Teacher profile deactivated.');
       }
+
       setSelected(null);
-    } catch (error) { if (current === version.current) setFormError(peopleError(error)); }
-    finally { if (current === version.current) setBusy(false); }
+    } catch (error) {
+      if (current === version.current) setFormError(peopleError(error));
+    } finally {
+      if (current === version.current) {
+        submitting.current = false;
+        setBusy(false);
+      }
+    }
   };
-  return <div className="min-h-screen bg-gray-50"><Navbar /><div className="flex"><AdminSidebar />
-    <main className="flex-1 p-8"><div className="flex justify-between mb-6"><h1 className="text-2xl">Teachers</h1>
-      <Link className="text-indigo-700 underline" to="/admin/teachers/new">Add teacher</Link></div>
-      {error && <p role="alert" className="mb-4 text-red-700">{error}</p>}
-      <button disabled={loading || busy} onClick={() => setRevision(value => value + 1)} className="mb-4 underline disabled:opacity-50">Reload teachers</button>
-      {loading ? <p>Loading teachers...</p> : !teachers.length ? <p>No active teacher profiles.</p> :
-        <table className="min-w-full bg-white text-left"><thead><tr>{['Name', 'Phone', 'Email', 'Salary', 'Actions'].map(label =>
-          <th key={label} className="p-3 border-b">{label}</th>)}</tr></thead><tbody>{teachers.map(teacher => <tr key={teacher.id}>
-            <td className="p-3 border-b">{teacher.user.first_name} {teacher.user.last_name}</td><td className="p-3 border-b">{teacher.user.phone}</td>
-            <td className="p-3 border-b">{teacher.user.email}</td><td className="p-3 border-b">{teacher.salary ?? 'Not set'}</td>
-            <td className="p-3 border-b space-x-3"><button disabled={busy} onClick={() => open(teacher, 'salary')} className="underline text-indigo-700">Edit salary</button>
-              <button disabled={busy} onClick={() => open(teacher, 'deactivate')} className="underline text-red-700">Deactivate profile</button></td>
-          </tr>)}</tbody></table>}
-    </main></div>
-    {selected && <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4"><form onSubmit={submit} role="dialog" aria-modal="true"
-      aria-label={selected.mode === 'salary' ? 'Edit salary' : 'Deactivate teacher profile'} className="w-full max-w-lg rounded bg-white p-6 space-y-4">
-      <h2 className="text-xl">{selected.mode === 'salary' ? 'Edit salary' : 'Deactivate teacher profile'}: {selected.teacher.user.first_name} {selected.teacher.user.last_name}</h2>
-      {formError && <p role="alert" className="text-red-700">{formError}</p>}
-      {selected.mode === 'salary' ? <label className="block">Salary (whole number, including zero)
-        <input type="number" min="0" step="1" required disabled={busy} value={salary} onChange={event => setSalary(event.target.value)}
-          className="block w-full border rounded p-2" /></label> :
-        <p>This deactivates the teacher profile and removes its teacher role. The user account, teaching assignments and records remain. Affected classes need an active teacher assigned separately.</p>}
-      <div className="flex gap-4"><button type="button" disabled={busy} onClick={() => setSelected(null)}>Cancel</button>
-        <button disabled={busy} className="rounded bg-indigo-600 px-4 py-2 text-white disabled:opacity-50">{busy ? 'Saving...' : selected.mode === 'salary' ? 'Save salary' : 'Confirm deactivation'}</button></div>
-    </form></div>}
-  </div>;
+
+  return (
+    <AppShell navigation={onNavigate => <AdminSidebar responsive onNavigate={onNavigate} />}>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h1 ref={headingRef} id="teachers-heading" tabIndex={-1} className="text-page-title lg:text-page-title-wide">Teachers</h1>
+        <div className="flex flex-wrap gap-2">
+          {list.phase !== 'error' && (
+            <Button onClick={reload} disabled={list.phase === 'loading' || busy}>
+              <RefreshCw size={16} aria-hidden="true" />
+              Reload teachers
+            </Button>
+          )}
+          <Link
+            to="/admin/teachers/new"
+            className="academy-focus inline-flex min-h-control items-center justify-center gap-2 rounded-control border border-primary bg-primary px-3 py-2 text-label text-on-primary transition-colors duration-surface ease-academy hover:border-primary-hover hover:bg-primary-hover active:bg-primary-active motion-reduce:transition-none"
+          >
+            <Plus size={20} aria-hidden="true" />
+            Add teacher
+          </Link>
+        </div>
+      </div>
+
+      {list.phase === 'loading' ? (
+        <div className="rounded-panel border border-divider bg-surface p-4 sm:p-6">
+          <p role="status" className="text-ink-secondary">Loading teachers…</p>
+        </div>
+      ) : list.phase === 'error' ? (
+        <div className="space-y-3 rounded-panel border border-danger-border bg-danger-bg p-4 text-danger-fg sm:p-6">
+          <p role="alert" className="[overflow-wrap:anywhere]">{list.message}</p>
+          <Button onClick={reload}>Retry</Button>
+        </div>
+      ) : list.teachers.length === 0 ? (
+        <div className="rounded-panel border border-divider bg-surface p-4 sm:p-6">
+          <h2 className="text-section-title">No active teacher profiles</h2>
+        </div>
+      ) : (
+        <div className="rounded-panel border border-divider bg-surface">
+          <ul aria-label="Active teacher profiles" className="divide-y divide-divider md:hidden">
+            {list.teachers.map(teacher => (
+              <li key={teacher.id} className="min-w-0 space-y-3 px-4 py-3">
+                <h2 className="text-section-title [overflow-wrap:anywhere]"><bdi>{teacherName(teacher)}</bdi></h2>
+                <TeacherContact teacher={teacher} />
+                <div>
+                  <p className="text-label text-ink-secondary">Salary</p>
+                  <TeacherSalary salary={teacher.salary} />
+                </div>
+                <TeacherActions teacher={teacher} disabled={busy} onOpen={open} />
+              </li>
+            ))}
+          </ul>
+          <table aria-label="Active teacher profiles" className="hidden w-full table-fixed border-collapse md:table">
+            <colgroup>
+              <col className="w-[26%]" />
+              <col />
+              <col className="w-[24%]" />
+              <col className="w-[7.5rem]" />
+            </colgroup>
+            <thead className="border-b border-divider bg-surface-subtle text-ink-secondary">
+              <tr>
+                <th scope="col" className="rounded-ss-panel px-4 py-3 text-start text-label font-semibold">Name</th>
+                <th scope="col" className="px-3 py-3 text-start text-label font-semibold">Contact</th>
+                <th scope="col" className="px-3 py-3 text-start text-label font-semibold">Salary</th>
+                <th scope="col" className="rounded-se-panel px-3 py-3 text-start text-label font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-divider">
+              {list.teachers.map(teacher => (
+                <tr key={teacher.id}>
+                  <th scope="row" className="px-4 py-3 text-start text-label font-semibold">
+                    <bdi className="[overflow-wrap:anywhere]">{teacherName(teacher)}</bdi>
+                  </th>
+                  <td className="px-3 py-3 text-label"><TeacherContact teacher={teacher} /></td>
+                  <td className="px-3 py-3 text-label"><TeacherSalary salary={teacher.salary} /></td>
+                  <td className="px-3 py-3"><TeacherActions teacher={teacher} disabled={busy} onOpen={open} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {selected && (
+        <Dialog
+          title={<>{selected.mode === 'salary' ? 'Edit salary' : 'Deactivate teacher profile'} — <bdi>{teacherName(selected.teacher)}</bdi></>}
+          closeLabel="Close teacher dialog"
+          busyMessage={busy ? pendingLabel : undefined}
+          returnFocusRef={returnFocusRef}
+          fallbackFocusRef={headingRef}
+          onClose={close}
+        >
+          <form onSubmit={submit} className="space-y-4">
+            {selected.mode === 'salary' ? (
+              <div className="space-y-1.5">
+                <label htmlFor="teacher-salary" className="block text-label">Salary</label>
+                <input
+                  id="teacher-salary"
+                  type="number"
+                  inputMode="numeric"
+                  name="salary"
+                  min="0"
+                  step="1"
+                  required
+                  disabled={busy}
+                  data-dialog-initial-focus
+                  aria-describedby="teacher-salary-hint"
+                  value={salary}
+                  onChange={event => setSalary(event.target.value)}
+                  className="academy-focus block min-h-control w-full min-w-0 rounded-control border border-control-border bg-surface px-3 py-2 text-body text-ink disabled:bg-disabled-surface disabled:text-ink-muted"
+                />
+                <p id="teacher-salary-hint" className="text-label text-ink-secondary">Enter a whole number, including zero.</p>
+              </div>
+            ) : (
+              <p className="rounded-control border border-warning-border bg-warning-bg px-3 py-2 text-warning-fg">
+                This deactivates the teacher profile and removes its teacher role. The user account, teaching assignments and records remain. Affected classes need an active teacher assigned separately.
+              </p>
+            )}
+            {formError && <p role="alert" className="text-danger-fg [overflow-wrap:anywhere]">{formError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button data-dialog-initial-focus={selected.mode === 'deactivate' ? true : undefined} disabled={busy} onClick={close}>
+                Cancel
+              </Button>
+              <Button type="submit" variant={selected.mode === 'salary' ? 'primary' : 'destructive'} disabled={busy}>
+                {busy ? pendingLabel : selected.mode === 'salary' ? 'Save salary' : 'Confirm deactivation'}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </AppShell>
+  );
 }
