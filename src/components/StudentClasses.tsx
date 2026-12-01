@@ -1,20 +1,32 @@
-import { useState, useEffect, useId } from 'react';
-import { Calendar, AlertTriangle } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Calendar } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { getTerms, getClassesForStudent, getSchedulesForStudent, cancelRegistration, getCancellationPolicy } from '../services/api';
 import { usePersonalClasses } from '../hooks/usePersonalClasses';
 import PersonalScheduleDialog from './PersonalScheduleDialog';
+import Button from './ui/Button';
+import Dialog from './ui/Dialog';
 
 const studentApi = { getTerms, getClasses: getClassesForStudent, getSchedules: getSchedulesForStudent, cancelRegistration };
+const detailLabel = 'text-meta text-ink-secondary';
 
 export default function StudentClasses() {
   const [requiresSettlement, setRequiresSettlement] = useState<boolean | null>(null);
   const { state, controller } = usePersonalClasses(studentApi);
-  const { ownerId, selectedTerm, terms, classes, loadingTerms, selectedClass, isScheduleModalOpen } = state;
-  const loading = state.loadingClasses;
+  const { ownerId, selectedTerm, terms, classes, loadingTerms, loadingClasses, selectedClass, isScheduleModalOpen, cancelling } = state;
   const error = state.termsError || state.classesError;
-  const isDeleteModalOpen = selectedClass !== null;
-  const deleteLoading = state.cancelling;
-  const cancelTitleId = useId();
+  const headingId = useId();
+  const termId = useId();
+  const cancellationDetailsId = useId();
+  const policyId = useId();
+  const termControl = useRef<HTMLSelectElement>(null);
+  const scheduleTrigger = useRef<HTMLButtonElement>(null);
+  const cancellationTrigger = useRef<HTMLButtonElement | null>(null);
+  const mayShowResult = !loadingTerms && !loadingClasses && !error;
+  const hasResult = mayShowResult && selectedTerm !== '';
+  const cancellationPolicy = requiresSettlement === true ? 'Full settlement is required before cancellation.'
+    : requiresSettlement === false ? 'The unpaid balance will be waived. Previous payments remain in your history.'
+      : 'The academy cancellation policy will be checked before confirming.';
 
   useEffect(() => {
     let active = true;
@@ -25,144 +37,132 @@ export default function StudentClasses() {
     return () => { active = false; };
   }, [ownerId]);
 
+  async function confirmCancellation() {
+    if (!selectedClass || cancelling) return;
+    await controller.confirmCancellation();
+    const result = controller.getSnapshot();
+    if (!result.selectedClass && !result.classes.some(row => row.id === selectedClass.id)) {
+      toast.success('Enrollment cancelled.');
+    }
+  }
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Student Classes</h2>
-        
-        {error && (
-          <div role="alert" className="mb-4 p-4 text-sm text-red-700 bg-red-100 rounded-lg">
-            {error}
-          </div>
-        )}
+    <section aria-labelledby={headingId} className="space-y-4 rounded-panel border border-divider bg-surface p-4 sm:p-5">
+      <h2 id={headingId} className="text-section-title">Enrolled classes</h2>
 
-        <div className="mb-4">
-          <select
-            className="mt-1 block w-48 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-            value={selectedTerm}
-            aria-label="Term"
-            disabled={loadingTerms || deleteLoading}
-            onChange={(e) => controller.selectTerm(Number(e.target.value) || '')}
-          >
-            <option value="">Select Term</option>
-            {terms.map(term => (
-              <option key={term.id} value={term.id}>
-                {term.season} {term.year}
-              </option>
-            ))}
-          </select>
-        </div>
+      {error && (
+        <p role="alert" className="rounded-control border border-danger-border bg-danger-bg p-3 text-danger-fg [overflow-wrap:anywhere]">
+          {error}
+        </p>
+      )}
 
-        {loadingTerms && <p role="status" className="py-4">Loading terms...</p>}
-        {loading ? (
-          <div role="status" className="text-center py-4">Loading classes...</div>
-        ) : !selectedTerm ? <p>Select a term to view classes.</p>
-          : error ? null : !classes.length ? <p>No active enrollments in this term.</p> : (
-          <div className="bg-white shadow-sm rounded-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Class Name
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Teacher
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Tuition
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Start Date
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    End Date
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {classes.map((class_) => (
-                  <tr key={class_.id}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {class_.name}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {class_.teacher ? `${class_.teacher.user.first_name} ${class_.teacher.user.last_name}` : 'Unavailable teacher'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      ${class_.tuition_fee}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {class_.display?.start_date ?? '—'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {class_.display?.end_date ?? '—'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <button 
-                        onClick={() => controller.openCancellation(class_.id)}
-                        className="text-red-600 hover:text-red-900"
-                      >
-                        Cancel enrollment
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        <button
-          onClick={() => void controller.openSchedule()}
-          disabled={!selectedTerm || isScheduleModalOpen || isDeleteModalOpen}
-          className="mt-4 inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+      <div className="flex max-w-72 flex-col gap-1.5">
+        <label htmlFor={termId} className="text-label">Term</label>
+        <select
+          id={termId}
+          ref={termControl}
+          className="academy-focus min-h-control w-full rounded-control border border-control-border bg-surface px-3 text-body text-ink disabled:bg-disabled-surface disabled:text-ink-muted"
+          value={selectedTerm}
+          disabled={loadingTerms || cancelling}
+          onChange={event => controller.selectTerm(Number(event.target.value) || '')}
         >
-          <Calendar className="w-4 h-4 mr-2" />
-          Schedule
-        </button>
+          <option value="">Select Term</option>
+          {terms.map(term => <option key={term.id} value={term.id}>{term.season} {term.year}</option>)}
+        </select>
       </div>
 
-      <PersonalScheduleDialog open={isScheduleModalOpen}
-        term={terms.find(term => term.id === selectedTerm)} loading={state.loadingSchedules}
-        error={state.schedulesError} schedules={state.schedules} onClose={controller.closeSchedule} />
-
-      {/* Delete Confirmation Modal */}
-      {isDeleteModalOpen && selectedClass && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby={cancelTitleId} aria-busy={deleteLoading} className="bg-white rounded-lg max-w-md w-full p-6">
-            <div className="flex items-center mb-4">
-              <AlertTriangle className="w-6 h-6 text-yellow-500 mr-2" />
-              <h3 id={cancelTitleId} className="text-lg font-medium">Cancel enrollment</h3>
-            </div>
-            
-            <p className="text-gray-500 mb-4">
-              Cancel enrollment in {selectedClass.name}? Enrollment, payment and grade records will be retained.
-            </p>
-
-            <p className="text-gray-600 mb-4">{requiresSettlement === true ? 'Full settlement is required before cancellation.' : requiresSettlement === false ? 'The unpaid balance will be waived. Previous payments remain in your history.' : 'The academy cancellation policy will be checked before confirming.'}</p>
-            {state.cancellationError && <p role="alert" className="text-red-700 mb-4">{state.cancellationError}</p>}
-            <div className="mt-6 flex space-x-3">
-              <button
-                onClick={controller.closeCancellation}
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
-                disabled={deleteLoading}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => void controller.confirmCancellation()}
-                disabled={deleteLoading}
-                className="flex-1 px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:bg-red-400 disabled:cursor-not-allowed"
-              >
-                {deleteLoading ? 'Cancelling...' : 'Confirm cancellation'}
-              </button>
-            </div>
-          </div>
-        </div>
+      {loadingTerms && <p role="status" className="text-ink-secondary">Loading terms...</p>}
+      {loadingClasses && !loadingTerms && <p role="status" className="py-4 text-center">Loading classes...</p>}
+      {mayShowResult && !selectedTerm && (
+        <p className="text-ink-secondary">{terms.length ? 'Select a term to view classes.' : 'No terms are available.'}</p>
       )}
-    </div>
+      {hasResult && !classes.length && <p className="text-ink-secondary">No active enrollments in this term.</p>}
+      {hasResult && classes.length > 0 && (
+        <ul role="list" aria-label="Enrolled classes" className="divide-y divide-divider rounded-control border border-divider">
+          {classes.map(row => (
+            <li key={row.id} className="grid gap-3 px-3 py-3 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center xl:grid-cols-[minmax(10rem,0.9fr)_minmax(0,2fr)_auto]">
+              <h3 className="text-label font-semibold lg:col-span-2 xl:col-span-1"><bdi>{row.name}</bdi></h3>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-label tabular-nums sm:grid-cols-4">
+                <div>
+                  <dt className={detailLabel}>Teacher</dt>
+                  <dd><bdi>{row.teacher ? `${row.teacher.user.first_name} ${row.teacher.user.last_name}` : 'Unavailable teacher'}</bdi></dd>
+                </div>
+                <div><dt className={detailLabel}>Tuition</dt><dd><bdi dir="ltr">${row.tuition_fee}</bdi></dd></div>
+                <div><dt className={detailLabel}>Starts</dt><dd><bdi dir="ltr">{row.display?.start_date ?? '—'}</bdi></dd></div>
+                <div><dt className={detailLabel}>Ends</dt><dd><bdi dir="ltr">{row.display?.end_date ?? '—'}</bdi></dd></div>
+              </dl>
+              <Button
+                className="justify-self-start lg:justify-self-end"
+                aria-label={`Cancel enrollment in ${row.name}`}
+                onClick={event => {
+                  cancellationTrigger.current = event.currentTarget;
+                  controller.openCancellation(row.id);
+                }}
+              >
+                Cancel enrollment
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Button
+        ref={scheduleTrigger}
+        onClick={() => void controller.openSchedule()}
+        disabled={!selectedTerm || isScheduleModalOpen || !!selectedClass}
+      >
+        <Calendar size={18} aria-hidden="true" /> View schedule
+      </Button>
+
+      <PersonalScheduleDialog
+        open={isScheduleModalOpen}
+        returnFocusRef={scheduleTrigger}
+        fallbackFocusRef={termControl}
+        term={terms.find(term => term.id === selectedTerm)}
+        loading={state.loadingSchedules}
+        error={state.schedulesError}
+        schedules={state.schedules}
+        onClose={controller.closeSchedule}
+      />
+
+      {selectedClass && (
+        <Dialog
+          title="Cancel enrollment"
+          closeLabel="Close cancellation"
+          busyMessage={cancelling ? 'Cancelling enrollment...' : undefined}
+          returnFocusRef={cancellationTrigger}
+          fallbackFocusRef={termControl}
+          onClose={controller.closeCancellation}
+        >
+          <div className="space-y-4 [overflow-wrap:anywhere]">
+            <p id={cancellationDetailsId} className="text-ink-secondary">
+              Cancel enrollment in <bdi className="font-semibold text-ink">{selectedClass.name}</bdi>? Enrollment, payment and grade records will be retained.
+            </p>
+            <p id={policyId} className={`rounded-control border p-3 ${requiresSettlement === true
+              ? 'border-warning-border bg-warning-bg text-warning-fg' : 'border-info-border bg-info-bg text-info-fg'}`}>
+              {cancellationPolicy}
+            </p>
+            {state.cancellationError && (
+              <p role="alert" className="rounded-control border border-danger-border bg-danger-bg p-3 text-danger-fg">
+                {state.cancellationError}
+              </p>
+            )}
+          </div>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button data-dialog-initial-focus disabled={cancelling} onClick={controller.closeCancellation}>
+              Keep enrollment
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={cancelling}
+              aria-describedby={`${cancellationDetailsId} ${policyId}`}
+              onClick={() => void confirmCancellation()}
+            >
+              {cancelling ? 'Cancelling...' : 'Confirm cancellation'}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </section>
   );
 }

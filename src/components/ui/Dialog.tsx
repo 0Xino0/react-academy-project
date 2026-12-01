@@ -54,7 +54,11 @@ export default function Dialog({
     }
   }, [busyMessage]);
 
-  function keepTabInside(event: KeyboardEvent<HTMLDialogElement>) {
+  function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key === 'Escape' && busyMessage) {
+      event.preventDefault();
+      return;
+    }
     if (event.key !== 'Tab') return;
     const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(focusable))
       .filter(element => element.tabIndex >= 0 && canFocus(element));
@@ -84,7 +88,7 @@ export default function Dialog({
         event.preventDefault();
         if (!busyMessage) onClose();
       }}
-      onKeyDown={keepTabInside}
+      onKeyDown={handleKeyDown}
       className={position + ' overflow-hidden bg-surface p-0 font-academy text-ink shadow-overlay backdrop:bg-scrim'}
     >
       <div className="flex max-h-[inherit] flex-col">
