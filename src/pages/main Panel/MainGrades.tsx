@@ -1,29 +1,19 @@
-// src/pages/main Panel/MainGrades.tsx
 import { useSession } from '../../hooks/useSession';
 import TeacherGrades from '../../components/TeacherGrades';
 import StudentGrades from '../../components/StudentGrades';
-import Navbar from '../../components/Navbar';
+import AppShell from '../../components/AppShell';
 import UserSidebar from '../../components/UserSidebar';
 
-const MainGrades = () => {
+export default function MainGrades() {
   const user = useSession()?.user;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      <div className="flex">
-        <UserSidebar />
-        <div className="flex-1 p-8">
-          <div className="mb-6">
-            <h1 className="text-2xl font-semibold text-gray-900">Grades</h1>
-          </div>
-
-          {user?.role === 'teacher' && <TeacherGrades />}
-          {user?.role === 'student' && <StudentGrades />}
-        </div>
+    <AppShell navigation={onNavigate => <UserSidebar responsive onNavigate={onNavigate} />}>
+      <div className="space-y-5">
+        <h1 className="text-page-title lg:text-page-title-wide">Grades</h1>
+        {user?.role === 'teacher' && <TeacherGrades key={user.id} />}
+        {user?.role === 'student' && <StudentGrades key={user.id} />}
       </div>
-    </div>
+    </AppShell>
   );
-};
-
-export default MainGrades;
+}
