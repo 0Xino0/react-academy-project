@@ -1,6 +1,7 @@
 import axios, { type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { normalizeAuthResponse, SessionChangedError, SessionDataError } from './session.ts';
 import type { Session, SessionStore } from './session.ts';
+import { defaultLanguage, type Language } from '../i18n/language.ts';
 
 interface SessionRequest extends InternalAxiosRequestConfig {
   _sessionToken?: string;
@@ -12,6 +13,7 @@ interface ClientOptions {
   baseURL: string;
   store: SessionStore;
   adapter?: AxiosAdapter;
+  getLanguage?: () => Language;
   onUnauthorized?: () => void;
 }
 
@@ -26,12 +28,19 @@ function authEndpoint(url?: string): boolean {
   return /(?:^|\/)auth\/(login|register|refresh|logout)(?:[?#]|$)/.test(url ?? '');
 }
 
-export function createHttpClient({ baseURL, store, adapter, onUnauthorized = () => {} }: ClientOptions) {
+export function createHttpClient({ baseURL, store, adapter, getLanguage = () => defaultLanguage, onUnauthorized = () => {} }: ClientOptions) {
   const options = { baseURL, adapter, timeout: 15000, headers: { Accept: 'application/json' } };
   const api = axios.create(options);
   // Auth calls never enter the API's refresh interceptor.
   const auth = axios.create(options);
   let pending: PendingRefresh | null = null;
+
+  for (const client of [api, auth]) {
+    client.interceptors.request.use(config => {
+      config.headers.set('Accept-Language', getLanguage());
+      return config;
+    });
+  }
 
   const expire = (token: string, epoch: number) => {
     if (store.clear(token, epoch)) onUnauthorized();

@@ -1,5 +1,5 @@
-import axios from 'axios';
 import type { AxiosInstance } from 'axios';
+import { errorMessage } from './errorMessage.ts';
 import type { ApiTeacher, ApiTeachersResponse, TeacherDeleteResponse, TeacherRegistrationData, TeacherRegistrationResponse, TeacherUpdateData, TeacherUpdateResponse } from '../types/teachers.ts';
 import type { ApiStudent, ApiStudentResponse, ApiStudentsResponse, DeleteStudentResponse } from '../types/Students.ts';
 import { withCalendarDisplay } from './calendar.ts';
@@ -35,11 +35,7 @@ export function normalizeSalary(value: string): string {
   return result;
 }
 export function peopleError(error: unknown, fallback = 'The account or profile request could not be completed.'): string {
-  if (axios.isAxiosError<{ message?: string; errors?: Record<string, string[]> }>(error)) {
-    const fields = Object.values(error.response?.data?.errors ?? {}).flat();
-    return fields.length ? fields.join(' ') : error.response?.data?.message || fallback;
-  }
-  return error instanceof Error ? error.message : fallback;
+  return errorMessage(error, fallback);
 }
 
 export function createPeopleApi(client: AxiosInstance) {

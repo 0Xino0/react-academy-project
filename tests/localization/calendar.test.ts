@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { persianDate, persianTimestamp, persianTime, persianWeekday, timeForInput, withCalendarDisplay } from '../../src/services/calendar.ts';
+import { formatDate, formatTimestamp, formatTime, formatWeekday, isCalendarDate } from '../../src/services/calendar.ts';
+import { formatMoney, formatNumber } from '../../src/i18n/numbers.ts';
+
+test('common formatters switch calendar, digits and weekday labels from the same raw value', () => {
+  assert.equal(formatDate('2026-03-21', 'en'), '2026/03/21');
+  assert.equal(formatDate('2026-03-21', 'fa'), '۱۴۰۵/۰۱/۰۱');
+  assert.equal(formatTimestamp('2026-03-20T21:00:00Z', 'en'), '2026/03/21 00:30');
+  assert.equal(formatTime('2:30 PM', 'en'), '14:30');
+  assert.equal(formatWeekday('MONDAY', 'en'), 'Monday');
+  assert.equal(formatWeekday('MONDAY', 'fa'), 'دوشنبه');
+  assert.equal(isCalendarDate('2026-02-31'), false);
+  assert.equal(isCalendarDate('2024-02-29'), true);
+});
+
+test('formatting money and numeric values never rounds the canonical decimal amount', () => {
+  assert.equal(formatMoney('9007199254740993.05', 'en'), '9,007,199,254,740,993.05');
+  assert.equal(formatMoney('1234.05', 'fa'), '۱٬۲۳۴٫۰۵');
+  assert.equal(formatNumber(17.5, 'fa'), '۱۷٫۵');
+});
 
 test('Gregorian dates display the Persian year, month and day around Nowruz and a leap year', () => {
   assert.equal(persianDate('2026-03-21'), '۱۴۰۵/۰۱/۰۱');

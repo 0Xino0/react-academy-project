@@ -9,10 +9,12 @@ import { createGradesApi } from './grades';
 import { createPeopleApi } from './people';
 import { withCalendarDisplay } from './calendar';
 import { AuthApiResponse, LoginCredentials, RegisterData } from '../types/auth';
+import { getLanguage } from '../i18n';
 
 const { api, auth, logout: signOut } = createHttpClient({
   baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1',
   store: sessionStore,
+  getLanguage,
 });
 
 export const logout = signOut;

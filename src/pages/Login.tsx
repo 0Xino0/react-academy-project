@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { LogIn } from 'lucide-react';
 import Button from '../components/ui/Button';
+import LanguageSwitch from '../components/LanguageSwitch';
 import { login } from '../services/api';
+import { staleErrorMessage } from '../services/errorMessage';
 import { sessionStore } from '../services/session';
 
 type LoginField = 'email' | 'password';
@@ -32,6 +34,9 @@ function readLoginError(error: unknown): LoginFeedback {
       : 'Unexpected error. Please try again.';
     return { form: message };
   }
+
+  const staleMessage = staleErrorMessage(error);
+  if (staleMessage) return { form: staleMessage };
 
   if (error.code === 'ERR_NETWORK') {
     return { form: 'Could not reach the server. Check your connection and try again.' };
@@ -116,6 +121,7 @@ export default function Login() {
         aria-labelledby="login-heading"
         className="w-full max-w-md rounded-panel border border-divider bg-surface p-5 sm:p-8"
       >
+        <div className="mb-4 flex justify-end"><LanguageSwitch /></div>
         <h1 id="login-heading" className="mb-6 text-auth-title sm:text-auth-title-wide">
           Sign in to your account
         </h1>

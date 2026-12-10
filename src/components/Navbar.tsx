@@ -6,6 +6,7 @@ import { sessionStore } from '../services/session';
 import { logout } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import Button from './ui/Button';
+import LanguageSwitch from './LanguageSwitch';
 
 export default function Navbar({ navigationToggle }: { navigationToggle?: ReactNode } = {}) {
   const navigate = useNavigate();
@@ -42,14 +43,15 @@ export default function Navbar({ navigationToggle }: { navigationToggle?: ReactN
             English Academy
           </button>
           {user && (
-            <>
-              <div className="col-span-3 col-start-1 row-start-2 flex min-w-0 items-start gap-2 text-ink-secondary sm:col-span-1 sm:col-start-3 sm:row-start-1 lg:col-start-2">
-                <User size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-                <span className="min-w-0 text-label [overflow-wrap:anywhere]"><bdi>{user.firstName} {user.lastName}</bdi> · <span className="capitalize">{user.role}</span></span>
-              </div>
-              <div className="col-start-3 row-start-1 justify-self-end sm:col-start-4 lg:col-start-3">{logoutButton}</div>
-            </>
+            <div className="col-span-3 col-start-1 row-start-2 flex min-w-0 items-start gap-2 text-ink-secondary sm:col-span-1 sm:col-start-3 sm:row-start-1 lg:col-start-2">
+              <User size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <span className="min-w-0 text-label [overflow-wrap:anywhere]"><bdi>{user.firstName} {user.lastName}</bdi> · <span className="capitalize">{user.role}</span></span>
+            </div>
           )}
+          <div className="col-start-3 row-start-1 flex items-center justify-self-end gap-2 sm:col-start-4 lg:col-start-3">
+            <LanguageSwitch />
+            {user && logoutButton}
+          </div>
         </div>
       </header>
     );
@@ -68,17 +70,19 @@ export default function Navbar({ navigationToggle }: { navigationToggle?: ReactN
             </button>
           </div>
           
-          {user && (
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <User size={20} />
-                <span className="font-medium">{user.firstName} {user.lastName}</span>
-                <span className="text-sm text-gray-500 capitalize">({user.role})</span>
-              </div>
-              
-              {logoutButton}
-            </div>
-          )}
+          <div className="flex items-center gap-4">
+            <LanguageSwitch />
+            {user && (
+              <>
+                <div className="flex items-center space-x-2">
+                  <User size={20} />
+                  <span className="font-medium">{user.firstName} {user.lastName}</span>
+                  <span className="text-sm text-gray-500 capitalize">({user.role})</span>
+                </div>
+                {logoutButton}
+              </>
+            )}
+          </div>
         </div>
       </div>
     </nav>

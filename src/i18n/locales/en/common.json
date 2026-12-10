@@ -4,5 +4,8 @@
   },
   "language": {
     "label": "Language"
+  },
+  "errors": {
+    "requestFailed": "The request could not be completed."
   }
 }

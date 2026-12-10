@@ -4,7 +4,9 @@ import axios from 'axios';
 import { UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Button from '../components/ui/Button';
+import LanguageSwitch from '../components/LanguageSwitch';
 import { register } from '../services/api';
+import { staleErrorMessage } from '../services/errorMessage';
 import { sessionStore } from '../services/session';
 import type { RegisterData } from '../types/auth';
 
@@ -39,6 +41,9 @@ function readRegisterError(error: unknown, submitted: RegisterData, current: For
   if (!axios.isAxiosError<RegisterErrorResponse>(error)) {
     return { form: error instanceof Error && error.message ? error.message : registrationFailed };
   }
+
+  const staleMessage = staleErrorMessage(error);
+  if (staleMessage) return { form: staleMessage };
 
   if (error.code === 'ERR_NETWORK') {
     return { form: 'Could not reach the server. Check your connection and try again.' };
@@ -164,6 +169,7 @@ export default function Register() {
         aria-labelledby="register-heading"
         className="w-full max-w-lg rounded-panel border border-divider bg-surface p-5 sm:p-8"
       >
+        <div className="mb-4 flex justify-end"><LanguageSwitch /></div>
         <h1 id="register-heading" className="mb-6 text-auth-title sm:text-auth-title-wide">
           Create your account
         </h1>

@@ -1,4 +1,5 @@
 import type { CalendarField } from '../types/calendar.ts';
+import { localeByLanguage, type Language } from '../i18n/language.ts';
 
 const empty = '—';
 const digits = '۰۱۲۳۴۵۶۷۸۹';
@@ -11,13 +12,18 @@ const weekdays: Record<string, string> = {
   wednesday: 'چهارشنبه', thursday: 'پنجشنبه', friday: 'جمعه',
 };
 
-const dateFormatter = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext', {
-  timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
-});
-const timestampFormatter = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext', {
-  timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
+function calendarFormatters(language: Language) {
+  const locale = localeByLanguage[language];
+  const options = { calendar: language === 'fa' ? 'persian' : 'gregory',
+    year: 'numeric', month: '2-digit', day: '2-digit' } as const;
+  return {
+    date: new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }),
+    timestamp: new Intl.DateTimeFormat(locale, { ...options, timeZone: 'Asia/Tehran',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+  };
+}
+
+const formatters = { en: calendarFormatters('en'), fa: calendarFormatters('fa') };
 
 function parts(formatter: Intl.DateTimeFormat, date: Date, withTime = false): string {
   const values = Object.fromEntries(formatter.formatToParts(date).map(part => [part.type, part.value]));
@@ -25,21 +31,30 @@ function parts(formatter: Intl.DateTimeFormat, date: Date, withTime = false): st
   return withTime ? `${formatted} ${values.hour}:${values.minute}` : formatted;
 }
 
-export function persianDate(value: unknown): string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return empty;
+function parseCalendarDate(value: unknown): Date | undefined {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(`${value}T12:00:00Z`);
   if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() !== year
-    || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return empty;
-  return parts(dateFormatter, date);
+    || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return;
+  return date;
 }
 
-export function persianTimestamp(value: unknown): string {
+export function isCalendarDate(value: unknown): value is string {
+  return parseCalendarDate(value) !== undefined;
+}
+
+export function formatDate(value: unknown, language: Language): string {
+  const date = parseCalendarDate(value);
+  return date ? parts(formatters[language].date, date) : empty;
+}
+
+export function formatTimestamp(value: unknown, language: Language): string {
   // A timestamp must identify an instant; a date or a timezone-less value is not one.
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-    || persianDate(value.slice(0, 10)) === empty) return empty;
+    || !isCalendarDate(value.slice(0, 10))) return empty;
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? parts(timestampFormatter, date, true) : empty;
+  return Number.isFinite(date.getTime()) ? parts(formatters[language].timestamp, date, true) : empty;
 }
 
 export function timeForInput(value: unknown): string {
@@ -53,14 +68,23 @@ export function timeForInput(value: unknown): string {
   return `${String(hour).padStart(2, '0')}:${legacy[2]}`;
 }
 
-export function persianTime(value: unknown): string {
+export function formatTime(value: unknown, language: Language): string {
   const time = timeForInput(value);
-  return time ? persianDigits(time) : empty;
+  if (!time) return empty;
+  return language === 'fa' ? persianDigits(time) : time;
 }
 
-export function persianWeekday(value: unknown): string {
-  return typeof value === 'string' ? weekdays[value.toLowerCase()] ?? empty : empty;
+export function formatWeekday(value: unknown, language: Language): string {
+  if (typeof value !== 'string') return empty;
+  const day = value.toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(weekdays, day)) return empty;
+  return language === 'fa' ? weekdays[day] : day.charAt(0).toUpperCase() + day.slice(1);
 }
+
+export const persianDate = (value: unknown) => formatDate(value, 'fa');
+export const persianTimestamp = (value: unknown) => formatTimestamp(value, 'fa');
+export const persianTime = (value: unknown) => formatTime(value, 'fa');
+export const persianWeekday = (value: unknown) => formatWeekday(value, 'fa');
 
 export function withCalendarDisplay<T>(value: T): T {
   if (Array.isArray(value)) return value.map(item => withCalendarDisplay(item)) as T;

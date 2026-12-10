@@ -1,5 +1,5 @@
-import axios from 'axios';
 import type { AxiosInstance } from 'axios';
+import { errorMessage } from './errorMessage.ts';
 import type { ApiSchedule, ApiScheduleFormData, ApiScheduleResponse, ApiSchedulesResponse, DeleteScheduleResponse } from '../types/Schedule.ts';
 import { timeForInput, withCalendarDisplay } from './calendar.ts';
 
@@ -29,11 +29,7 @@ function single(data: ApiScheduleResponse): ApiScheduleResponse {
 }
 
 export function scheduleErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError<{ message?: string; errors?: Record<string, string[]> }>(error)) {
-    const messages = Object.values(error.response?.data?.errors ?? {}).flat();
-    return messages.length ? messages.join(' ') : error.response?.data?.message || fallback;
-  }
-  return error instanceof Error ? error.message : fallback;
+  return errorMessage(error, fallback);
 }
 
 export function createSchedulesApi(client: AxiosInstance) {

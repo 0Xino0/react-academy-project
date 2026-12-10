@@ -2,7 +2,7 @@ import type { AxiosInstance } from 'axios';
 import type { ApiDebtRecord, ApiDebtResponse } from '../types/Debts.ts';
 import type { ApiPayment, PaymentSummary, PaymentResponse, PaymentsResponse, RecordedPayment } from '../types/Payments.ts';
 import { moneyCents, normalizePaymentAmount } from './financeMoney.ts';
-import { persianDate, withCalendarDisplay } from './calendar.ts';
+import { isCalendarDate, withCalendarDisplay } from './calendar.ts';
 
 const positiveId = (value: number) => Number.isInteger(value) && value > 0;
 function id(value: number): number {
@@ -14,7 +14,7 @@ function success(value: { status: boolean }) {
 }
 function payment(row: PaymentSummary, debtId: number): void {
   if (!row || !positiveId(row.id) || row.debt_id !== debtId || moneyCents(row.amount) <= 0n
-    || persianDate(row.paid_at) === '—') throw new Error('Invalid payment record response.');
+    || !isCalendarDate(row.paid_at)) throw new Error('Invalid payment record response.');
 }
 function debt(row: ApiDebtRecord): void {
   if (!row || !positiveId(row.id) || !positiveId(row.registration_id)) throw new Error('Invalid debt response.');

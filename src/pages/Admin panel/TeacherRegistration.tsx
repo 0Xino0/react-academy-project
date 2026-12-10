@@ -7,6 +7,7 @@ import AppShell from '../../components/AppShell';
 import Button from '../../components/ui/Button';
 import { useSession } from '../../hooks/useSession';
 import { registerTeacher } from '../../services/api';
+import { staleErrorMessage } from '../../services/errorMessage';
 import { peopleError } from '../../services/people';
 import type { TeacherRegistrationData } from '../../types/teachers';
 
@@ -53,6 +54,9 @@ const inputClasses =
 
 function readError(error: unknown): Feedback {
   if (axios.isAxiosError<ErrorResponse>(error) && error.response?.status === 422) {
+    const staleMessage = staleErrorMessage(error);
+    if (staleMessage) return { form: staleMessage };
+
     const details = error.response.data?.errors;
     const fieldErrors: FieldErrors = {};
     const generalErrors: string[] = [];

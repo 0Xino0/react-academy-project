@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import AdminDashboard from './pages/AdminDashboard';
@@ -22,12 +23,12 @@ import RecordGrades from './pages/main Panel/RecordGrades';
 import RegistrationPolicy from './pages/Admin panel/RegistrationPolicy';
 import Financial from './pages/Admin panel/Financial';
 
-const appTitle = 'Academy Management System';
-
 function RouteAnnouncement() {
+  const { t } = useTranslation();
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
   const previousPath = useRef(pathname);
+  const appTitle = t('app.title');
 
   useLayoutEffect(() => {
     const changedPage = previousPath.current !== pathname;
@@ -41,15 +42,20 @@ function RouteAnnouncement() {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: navigationType === 'POP' });
     }
-  }, [pathname, navigationType]);
+  }, [pathname, navigationType, appTitle]);
 
   return null;
+}
+
+function AppToaster() {
+  const { i18n } = useTranslation();
+  return <Toaster position={i18n.dir() === 'rtl' ? 'top-left' : 'top-right'} />;
 }
 
 function App() {
   return (
     <Router>
-      <Toaster position="top-right" />
+      <AppToaster />
       <RouteAnnouncement />
       <Routes>
         <Route path="/login" element={<Login />} />

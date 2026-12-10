@@ -6,17 +6,59 @@ import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import { createHttpClient } from '../src/services/http.ts';
 import { createSessionStore } from '../src/services/session.ts';
 import { deferred, MemoryStorage, payload, rejectStatus, response } from './helpers.ts';
+import type { Language } from '../src/i18n/language.ts';
+import { changeLanguage, i18nReady } from '../src/i18n/index.ts';
+import { errorMessage } from '../src/services/errorMessage.ts';
 
 const bearer = (config: InternalAxiosRequestConfig) => config.headers.get('Authorization');
 
-function setup(adapter: AxiosAdapter) {
+function setup(adapter: AxiosAdapter, getLanguage?: () => Language) {
   const store = createSessionStore(new MemoryStorage());
   store.saveAuth(payload());
   let redirects = 0;
-  const client = createHttpClient({ baseURL: 'https://academy.test/api/v1', store, adapter,
+  const client = createHttpClient({ baseURL: 'https://academy.test/api/v1', store, adapter, getLanguage,
     onUnauthorized: () => { redirects += 1; } });
   return { store, ...client, redirects: () => redirects };
 }
+
+test('auth, refresh and retried API requests read the language at dispatch time', async () => {
+  let language: Language = 'en';
+  const calls: string[] = [];
+  const { api, auth } = setup(async config => {
+    calls.push(`${config.url} ${config.headers.get('Accept-Language')}`);
+    if (config.url === '/auth/login') return response(config, payload());
+    if (config.url === '/auth/refresh') {
+      language = 'en';
+      return response(config, payload('new-token'));
+    }
+    if (bearer(config) === 'Bearer old-token') {
+      language = 'fa';
+      return rejectStatus(config);
+    }
+    return response(config, {});
+  }, () => language);
+
+  await auth.post('/auth/login', {});
+  await api.get('/courses');
+  assert.deepEqual(calls, ['/auth/login en', '/courses en', '/auth/refresh fa', '/courses en']);
+});
+
+test('a late error uses the current locale while current validation errors keep field details', async () => {
+  await i18nReady;
+  await changeLanguage('fa');
+  try {
+    const { api } = setup(async config => {
+      const result = response(config, { message: 'Summary', errors: { email: ['Field detail'] } }, 422);
+      result.headers.set('Content-Language', config.url === '/current' ? 'fa' : 'en');
+      throw new axios.AxiosError('Validation failed', undefined, config, undefined, result);
+    }, () => 'fa');
+
+    await assert.rejects(api.get('/current'), error => errorMessage(error) === 'Field detail');
+    await assert.rejects(api.get('/late'), error => errorMessage(error) === 'انجام درخواست ممکن نشد.');
+  } finally {
+    await changeLanguage('en');
+  }
+});
 
 test('expired request refreshes once and retries with the new bearer', async () => {
   const calls: string[] = [];

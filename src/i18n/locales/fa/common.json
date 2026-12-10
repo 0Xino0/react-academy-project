@@ -4,5 +4,8 @@
   },
   "language": {
     "label": "زبان"
+  },
+  "errors": {
+    "requestFailed": "انجام درخواست ممکن نشد."
   }
 }

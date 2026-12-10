@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/ui/Button';
+import LanguageSwitch from '../components/LanguageSwitch';
 
 export default function Unauthorized() {
   const navigate = useNavigate();
@@ -17,6 +18,7 @@ export default function Unauthorized() {
         aria-labelledby="denied-heading"
         className="w-full max-w-md rounded-panel border border-divider bg-surface p-5 sm:p-8"
       >
+        <div className="mb-4 flex justify-end"><LanguageSwitch /></div>
         <span
           aria-hidden="true"
           className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-control bg-danger-bg text-danger-fg"

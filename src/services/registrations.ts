@@ -1,5 +1,5 @@
-import axios from 'axios';
 import type { AxiosInstance } from 'axios';
+import { errorMessage } from './errorMessage.ts';
 import type { AvailableClass, AvailableClassesResponse, CancellationPolicy, EnrollmentResponse, PolicyResponse } from '../types/Enrollment.ts';
 import type { ClassForStudent } from '../types/classes.ts';
 import { withCalendarDisplay } from './calendar.ts';
@@ -16,11 +16,7 @@ function path(term: number, classId: number, registrationId?: number): string {
 }
 
 export function enrollmentError(error: unknown, fallback: string): string {
-  if (axios.isAxiosError<{ message?: string; errors?: Record<string, string[]> }>(error)) {
-    const fields = Object.values(error.response?.data?.errors ?? {}).flat();
-    return fields.length ? fields.join(' ') : error.response?.data?.message || fallback;
-  }
-  return error instanceof Error ? error.message : fallback;
+  return errorMessage(error, fallback);
 }
 
 function policy(data: PolicyResponse): PolicyResponse {

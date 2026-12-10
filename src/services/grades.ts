@@ -1,5 +1,5 @@
-import axios from 'axios';
 import type { AxiosInstance } from 'axios';
+import { errorMessage } from './errorMessage.ts';
 import type { ApiGradeResponse, ApiGradesResponse, GradeEntry, GradeRecord, SaveGradesResponse } from '../types/Grades.ts';
 import type { ApiStudent } from '../types/Students.ts';
 import { withCalendarDisplay } from './calendar.ts';
@@ -22,11 +22,7 @@ function records(rows: GradeRecord[], classId: number): void {
     || new Set(rows.map(row => row.student_id)).size !== rows.length) throw new Error('Invalid grade list response.');
 }
 export function gradeError(error: unknown, fallback = 'The grade request could not be completed.'): string {
-  if (axios.isAxiosError<{ message?: string; errors?: Record<string, string[]> }>(error)) {
-    const fields = Object.values(error.response?.data?.errors ?? {}).flat();
-    return fields.length ? fields.join(' ') : error.response?.data?.message || fallback;
-  }
-  return error instanceof Error ? error.message : fallback;
+  return errorMessage(error, fallback);
 }
 
 // Blank new rows are omitted; blanking an existing grade is not a delete operation.
