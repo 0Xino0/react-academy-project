@@ -1,5 +1,5 @@
 import { Users, CalendarDays, BookOpen, MessageSquare, Users2, Calendar, GraduationCap, DollarSign, Home } from 'lucide-react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useMatch, useNavigate } from 'react-router-dom';
 
 const links = [
   { to: '/admin/registration-policy', label: 'Enrollment policy', icon: BookOpen },
@@ -21,22 +21,28 @@ interface Props {
 
 export default function AdminSidebar({ responsive, onNavigate }: Props = {}) {
   const navigate = useNavigate();
+  const registeringTeacher = useMatch('/admin/teachers/new');
 
   if (responsive) {
     return (
       <nav aria-label="Manager navigation" className="space-y-1">
-        {links.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end
-            onClick={onNavigate}
-            className="academy-focus flex min-h-control items-center gap-3 rounded-e-control border-s-[3px] border-transparent px-3 py-2 text-label text-ink-secondary hover:bg-surface-hover aria-[current=page]:border-primary aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-on-selected"
-          >
-            <Icon size={18} aria-hidden="true" className="shrink-0" />
-            {label}
-          </NavLink>
-        ))}
+        {links.map(({ to, label, icon: Icon }) => {
+          const currentSection = to === '/admin/teachers' && !!registeringTeacher;
+
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              end={!currentSection}
+              aria-current={currentSection ? 'location' : 'page'}
+              onClick={onNavigate}
+              className="academy-focus flex min-h-control items-center gap-3 rounded-e-control border-s-[3px] border-transparent px-3 py-2 text-label text-ink-secondary hover:bg-surface-hover aria-[current]:border-primary aria-[current]:bg-selected aria-[current]:font-semibold aria-[current]:text-on-selected"
+            >
+              <Icon size={18} aria-hidden="true" className="shrink-0" />
+              {label}
+            </NavLink>
+          );
+        })}
       </nav>
     );
   }

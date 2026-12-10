@@ -39,8 +39,12 @@ export default function Dialog({
 
     return () => {
       dialog.close();
+      const activeAfterClose = document.activeElement;
       window.requestAnimationFrame(() => {
         if (document.querySelector('dialog[open]')) return;
+        const active = document.activeElement;
+        // A route change may already have moved focus to its new heading.
+        if (active !== activeAfterClose && active !== document.body) return;
         if (canFocus(trigger)) trigger.focus();
         else if (canFocus(fallback)) fallback.focus();
       });
@@ -55,8 +59,10 @@ export default function Dialog({
   }, [busyMessage]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key === 'Escape' && busyMessage) {
+    if (event.key === 'Escape') {
+      // Keep native cancellation from racing the focus restoration on unmount.
       event.preventDefault();
+      if (!busyMessage) onClose();
       return;
     }
     if (event.key !== 'Tab') return;

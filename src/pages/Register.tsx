@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -216,6 +216,12 @@ export default function Register() {
             )}
           </Button>
         </form>
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 text-label text-ink-secondary">
+          Already have an account?
+          <Link to="/login" className="academy-focus inline-flex min-h-control min-w-control items-center justify-center rounded-control font-semibold text-primary underline underline-offset-4">
+            Sign in
+          </Link>
+        </p>
       </section>
     </main>
   );

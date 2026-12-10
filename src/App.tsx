@@ -1,4 +1,5 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { useLayoutEffect, useRef } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -21,10 +22,35 @@ import RecordGrades from './pages/main Panel/RecordGrades';
 import RegistrationPolicy from './pages/Admin panel/RegistrationPolicy';
 import Financial from './pages/Admin panel/Financial';
 
+const appTitle = 'Academy Management System';
+
+function RouteAnnouncement() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  const previousPath = useRef(pathname);
+
+  useLayoutEffect(() => {
+    const changedPage = previousPath.current !== pathname;
+    previousPath.current = pathname;
+
+    const heading = document.querySelector<HTMLElement>('main h1');
+    const title = heading?.textContent?.trim();
+    document.title = title ? `${title} | ${appTitle}` : appTitle;
+
+    if (changedPage && heading && !document.querySelector('dialog[open]')) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: navigationType === 'POP' });
+    }
+  }, [pathname, navigationType]);
+
+  return null;
+}
+
 function App() {
   return (
     <Router>
       <Toaster position="top-right" />
+      <RouteAnnouncement />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />

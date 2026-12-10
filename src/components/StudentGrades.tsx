@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Button from './ui/Button';
 import { getTerms, getClassesForStudent, getGradesOfStudent } from '../services/api';
 import { gradeError } from '../services/grades';
@@ -24,8 +24,11 @@ export default function StudentGrades() {
   const [termsError, setTermsError] = useState<string | null>(null);
   const [classesError, setClassesError] = useState<string | null>(null);
   const [result, setResult] = useState<GradeResult>({ phase: 'idle' });
+  const [classLabelClipped, setClassLabelClipped] = useState(false);
   const classRequest = useRef(0);
   const gradeRequest = useRef(0);
+  const classSelectRef = useRef<HTMLSelectElement>(null);
+  const classLabelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -87,6 +90,31 @@ export default function StudentGrades() {
   }
 
   const selectedClass = classes.find(row => row.id === classId);
+  const selectedClassLabel = selectedClass && (selectedClass.name + (selectedClass.deleted_at ? ' (archived)' : ''));
+
+  useLayoutEffect(() => {
+    const select = classSelectRef.current;
+    const label = classLabelRef.current;
+    if (!select || !label) {
+      setClassLabelClipped(false);
+      return;
+    }
+
+    const measure = () => {
+      const style = getComputedStyle(select);
+      // The native select reserves space for its arrow inside the control.
+      const arrowWidth = parseFloat(style.fontSize) * 1.5;
+      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      setClassLabelClipped(label.getBoundingClientRect().width > select.clientWidth - padding - arrowWidth);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(select);
+    observer.observe(label);
+    return () => observer.disconnect();
+  }, [selectedClassLabel]);
+
   const cancelled = selectedClass && selectedClass.registrations.length > 0
     && selectedClass.registrations.every(row => row.cancelled_at !== null);
   const error = termsError || classesError || (result.phase === 'error' ? result.message : null);
@@ -123,11 +151,24 @@ export default function StudentGrades() {
         </label>
         <label className="grid min-w-0 gap-1.5 text-label">
           Class
-          <select className={selectClass} value={classId || ''} disabled={!termId || loadingClasses} onChange={event => chooseClass(Number(event.target.value))}>
-            <option value="">Select class</option>
-            {classes.map(row => <option key={row.id} value={row.id}>{row.name}{row.deleted_at ? ' (archived)' : ''}</option>)}
-          </select>
+          <span className="relative min-w-0">
+            <select ref={classSelectRef} className={selectClass} value={classId || ''} disabled={!termId || loadingClasses} onChange={event => chooseClass(Number(event.target.value))}>
+              <option value="">Select class</option>
+              {classes.map(row => <option key={row.id} value={row.id}>{row.name}{row.deleted_at ? ' (archived)' : ''}</option>)}
+            </select>
+            {selectedClassLabel && (
+              <span aria-hidden="true" className="pointer-events-none invisible absolute inset-0 overflow-hidden text-body">
+                <bdi ref={classLabelRef} className="inline-block whitespace-pre">{selectedClassLabel}</bdi>
+              </span>
+            )}
+          </span>
         </label>
+        {selectedClassLabel && classLabelClipped && (
+          <p aria-hidden="true" className="text-label text-ink-secondary [overflow-wrap:anywhere] sm:order-last sm:col-span-3">
+            Selected class
+            <bdi dir="auto" className="mt-1 block font-semibold text-ink">{selectedClassLabel}</bdi>
+          </p>
+        )}
         <Button type="submit" variant="primary" disabled={!classId || loadingClasses || loadingGrade}>
           {loadingGrade ? 'Loading grade...' : 'Show grade'}
         </Button>

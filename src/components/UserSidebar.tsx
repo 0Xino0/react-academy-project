@@ -1,5 +1,5 @@
 import { Home, BookOpen, GraduationCap, DollarSign } from 'lucide-react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useMatch, useNavigate } from 'react-router-dom';
 import { useSession } from '../hooks/useSession';
 
 const links = [
@@ -16,6 +16,7 @@ interface Props {
 
 export default function UserSidebar({ responsive, onNavigate }: Props = {}) {
   const navigate = useNavigate();
+  const recordingGrades = useMatch('/grades/record/:class_id');
   const user = useSession()?.user;
   const isStudent = user?.role === 'student';
   const visibleLinks = isStudent ? [...links, paymentLink] : links;
@@ -23,18 +24,23 @@ export default function UserSidebar({ responsive, onNavigate }: Props = {}) {
   if (responsive) {
     return (
       <nav aria-label={isStudent ? 'Student navigation' : 'Teacher navigation'} className="space-y-1">
-        {visibleLinks.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end
-            onClick={onNavigate}
-            className="academy-focus flex min-h-control items-center gap-3 rounded-e-control border-s-[3px] border-transparent px-3 py-2 text-label text-ink-secondary hover:bg-surface-hover aria-[current=page]:border-primary aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-on-selected"
-          >
-            <Icon size={18} aria-hidden="true" className="shrink-0" />
-            {label}
-          </NavLink>
-        ))}
+        {visibleLinks.map(({ to, label, icon: Icon }) => {
+          const currentSection = to === '/grades' && !!recordingGrades;
+
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              end={!currentSection}
+              aria-current={currentSection ? 'location' : 'page'}
+              onClick={onNavigate}
+              className="academy-focus flex min-h-control items-center gap-3 rounded-e-control border-s-[3px] border-transparent px-3 py-2 text-label text-ink-secondary hover:bg-surface-hover aria-[current]:border-primary aria-[current]:bg-selected aria-[current]:font-semibold aria-[current]:text-on-selected"
+            >
+              <Icon size={18} aria-hidden="true" className="shrink-0" />
+              {label}
+            </NavLink>
+          );
+        })}
       </nav>
     );
   }
