@@ -1,3 +1,5 @@
+import { gradeLabel, termLabel, timestampLabel } from '../../i18n/presentation';
+import i18n from '../../i18n/index.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AdminSidebar from '../../components/AdminSidebar';
 import AppShell from '../../components/AppShell';
@@ -12,7 +14,6 @@ import type { GradeRecord } from '../../types/Grades';
 type Load<T> = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; data: T };
 
 const controlClass = 'academy-focus block min-h-control w-full min-w-0 rounded-control border border-control-border bg-surface px-3 py-2 text-body text-ink disabled:bg-disabled-surface disabled:text-ink-muted';
-const gradeNumber = new Intl.NumberFormat('fa-IR', { useGrouping: false, maximumSignificantDigits: 21 });
 const columnHeading = 'px-4 py-3 text-start text-label font-semibold';
 
 function Notice({ message, onRetry }: { message: string; onRetry?: () => void }) {
@@ -21,13 +22,13 @@ function Notice({ message, onRetry }: { message: string; onRetry?: () => void })
       ? 'border-danger-border bg-danger-bg text-danger-fg'
       : 'border-divider bg-surface text-ink-secondary')}>
       <p role={onRetry ? 'alert' : 'status'} className="[overflow-wrap:anywhere]">{message}</p>
-      {onRetry && <Button onClick={onRetry}>Retry</Button>}
+      {onRetry && <Button onClick={onRetry}>{i18n.t('ui:retry')}</Button>}
     </div>
   );
 }
 
 function GradeValue({ value }: { value: number }) {
-  return <bdi dir="ltr" lang="fa" className="tabular-nums [overflow-wrap:anywhere]">{gradeNumber.format(value)}</bdi>;
+  return <bdi dir="ltr" className="tabular-nums [overflow-wrap:anywhere]">{gradeLabel(value)}</bdi>;
 }
 
 function GradeRows({ rows, name }: { rows: GradeRecord[]; name: string }) {
@@ -35,25 +36,25 @@ function GradeRows({ rows, name }: { rows: GradeRecord[]; name: string }) {
     <section aria-labelledby="grade-results-heading" className="rounded-panel border border-divider bg-surface">
       <header className="space-y-1 border-b border-divider px-4 py-3 sm:px-5">
         <h2 id="grade-results-heading" className="text-section-title [overflow-wrap:anywhere]"><bdi>{name}</bdi></h2>
-        <p role="status" className="text-label text-ink-secondary">{rows.length === 1 ? '1 recorded grade' : `${rows.length} recorded grades`}</p>
+        <p role="status" className="text-label text-ink-secondary">{rows.length === 1 ? '1 recorded grade' : i18n.t('grades:recordedGradesCount', { count: rows.length })}</p>
       </header>
-      <ul role="list" aria-label="Recorded grades" className="divide-y divide-divider md:hidden">
+      <ul role="list" aria-label={i18n.t('grades:recordedGrades')} className="divide-y divide-divider md:hidden">
         {rows.map(row => (
           <li key={row.id} className="space-y-2 px-4 py-3 [overflow-wrap:anywhere]">
             <p className="text-label font-semibold">
               <bdi>{row.student.user.first_name} {row.student.user.last_name}</bdi>
             </p>
             <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 text-label">
-              <div><dt className="text-meta text-ink-secondary">Grade</dt><dd className="font-semibold"><GradeValue value={row.grade} /></dd></div>
-              <div><dt className="text-meta text-ink-secondary">Updated</dt><dd><bdi dir="ltr" lang="fa" className="tabular-nums">{row.display?.updated_at ?? '—'}</bdi></dd></div>
+              <div><dt className="text-meta text-ink-secondary">{i18n.t('grades:grade')}</dt><dd className="font-semibold"><GradeValue value={row.grade} /></dd></div>
+              <div><dt className="text-meta text-ink-secondary">{i18n.t('grades:updated')}</dt><dd><bdi dir="ltr" className="tabular-nums">{timestampLabel(row.updated_at)}</bdi></dd></div>
             </dl>
           </li>
         ))}
       </ul>
-      <table aria-label="Recorded grades" className="hidden w-full table-fixed border-collapse md:table">
+      <table aria-label={i18n.t('grades:recordedGrades')} className="hidden w-full table-fixed border-collapse md:table">
         <colgroup><col /><col /><col className="w-[15%]" /><col className="w-[28%]" /></colgroup>
         <thead className="border-b border-divider bg-surface-subtle text-ink-secondary">
-          <tr>{['First name', 'Last name', 'Grade', 'Updated'].map(label => <th key={label} scope="col" className={columnHeading}>{label}</th>)}</tr>
+          <tr>{[i18n.t('ui:firstName'), i18n.t('ui:lastName'), i18n.t('grades:grade'), i18n.t('grades:updated')].map(label => <th key={label} scope="col" className={columnHeading}>{label}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-divider text-label [overflow-wrap:anywhere]">
           {rows.map(row => (
@@ -61,7 +62,7 @@ function GradeRows({ rows, name }: { rows: GradeRecord[]; name: string }) {
               <td className="px-4 py-3"><bdi>{row.student.user.first_name}</bdi></td>
               <td className="px-4 py-3"><bdi>{row.student.user.last_name}</bdi></td>
               <td className="px-4 py-3 font-semibold"><GradeValue value={row.grade} /></td>
-              <td className="px-4 py-3 text-ink-secondary"><bdi dir="ltr" lang="fa" className="tabular-nums">{row.display?.updated_at ?? '—'}</bdi></td>
+              <td className="px-4 py-3 text-ink-secondary"><bdi dir="ltr" className="tabular-nums">{timestampLabel(row.updated_at)}</bdi></td>
             </tr>
           ))}
         </tbody>
@@ -94,7 +95,7 @@ function GradesByClass() {
       const response = await getTerms(true);
       if (request === termRequest.current) setTerms({ phase: 'ready', data: response.terms });
     } catch (error) {
-      if (request === termRequest.current) setTerms({ phase: 'error', message: gradeError(error, 'Could not load terms.') });
+      if (request === termRequest.current) setTerms({ phase: 'error', message: gradeError(error, i18n.t('ui:couldNotLoadTerms')) });
     }
   }, []);
 
@@ -114,7 +115,7 @@ function GradesByClass() {
       const response = await getClassesByTermId(selectedTermId, true);
       if (request === classRequest.current) setClasses({ phase: 'ready', data: response.classes });
     } catch (error) {
-      if (request === classRequest.current) setClasses({ phase: 'error', message: gradeError(error, 'Could not load classes.') });
+      if (request === classRequest.current) setClasses({ phase: 'error', message: gradeError(error, i18n.t('ui:couldNotLoadClasses')) });
     }
   }
 
@@ -158,53 +159,53 @@ function GradesByClass() {
   }
 
   function renderGrades() {
-    if (terms.phase === 'loading') return <Notice message="Loading terms…" />;
+    if (terms.phase === 'loading') return <Notice message={i18n.t('ui:loadingTermsShort')} />;
     if (terms.phase === 'error') return <Notice message={terms.message} onRetry={() => retry(loadTerms)} />;
-    if (!termOptions.length) return <Notice message="No terms are available." />;
-    if (termId === null) return <Notice message="Select a term and class to view grades." />;
-    if (classes?.phase === 'loading') return <Notice message="Loading classes…" />;
+    if (!termOptions.length) return <Notice message={i18n.t('ui:noTermsAreAvailable')} />;
+    if (termId === null) return <Notice message={i18n.t('grades:selectATermAndClassToViewGrades')} />;
+    if (classes?.phase === 'loading') return <Notice message={i18n.t('ui:loadingClassesShort')} />;
     if (classes?.phase === 'error') return <Notice message={classes.message} onRetry={() => retry(() => loadClasses(termId))} />;
-    if (!classOptions.length) return <Notice message="No classes were found in this term." />;
-    if (!selectedClass) return <Notice message="Select a class to view its grades." />;
-    if (!grades) return <Notice message="Select Display to load grades for this class." />;
-    if (grades.phase === 'loading') return <Notice message="Loading grades…" />;
+    if (!classOptions.length) return <Notice message={i18n.t('grades:noClassesWereFoundInThisTerm')} />;
+    if (!selectedClass) return <Notice message={i18n.t('grades:selectAClassToViewItsGrades')} />;
+    if (!grades) return <Notice message={i18n.t('grades:selectDisplayToLoadGradesForThisClass')} />;
+    if (grades.phase === 'loading') return <Notice message={i18n.t('grades:loadingGrades')} />;
     if (grades.phase === 'error') return <Notice message={grades.message} onRetry={() => retry(display)} />;
-    if (!grades.data.length) return <Notice message="No grades have been recorded for this class." />;
+    if (!grades.data.length) return <Notice message={i18n.t('grades:noGradesHaveBeenRecordedForThisClass')} />;
     return <GradeRows rows={grades.data} name={selectedClass.name} />;
   }
 
   return (
     <AppShell navigation={onNavigate => <AdminSidebar responsive onNavigate={onNavigate} />}>
       <div className="space-y-5">
-        <h1 ref={heading} tabIndex={-1} className="text-page-title lg:text-page-title-wide">Grades</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-page-title lg:text-page-title-wide">{i18n.t('ui:grades')}</h1>
 
-        <form aria-label="Grade filters" className="grid min-w-0 items-end gap-3 rounded-panel border border-divider bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto]" onSubmit={event => {
+        <form aria-label={i18n.t('grades:gradeFilters')} className="grid min-w-0 items-end gap-3 rounded-panel border border-divider bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto]" onSubmit={event => {
           event.preventDefault();
           void display();
         }}>
           <label className="min-w-0 space-y-1">
-            <span className="block text-label">Term</span>
+            <span className="block text-label">{i18n.t('ui:term')}</span>
             <select name="grade-term" className={controlClass} value={termId ?? ''} disabled={!termOptions.length} onChange={event => chooseTerm(Number(event.target.value) || null)}>
-              <option value="">Select a term</option>
-              {termOptions.map(term => <option key={term.id} value={term.id}>{term.season} {term.year}{term.deleted_at ? ' (archived)' : ''}</option>)}
+              <option value="">{i18n.t('ui:selectATerm')}</option>
+              {termOptions.map(term => <option key={term.id} value={term.id}>{termLabel(term, true)}</option>)}
             </select>
           </label>
           <label className="min-w-0 space-y-1">
-            <span className="block text-label">Class</span>
+            <span className="block text-label">{i18n.t('ui:class')}</span>
             <select name="grade-class" className={controlClass} value={classId ?? ''} disabled={!classOptions.length} onChange={event => chooseClass(Number(event.target.value) || null)}>
-              <option value="">Select a class</option>
-              {classOptions.map(row => <option key={row.id} value={row.id}>{row.name}{row.deleted_at ? ' (archived)' : ''}</option>)}
+              <option value="">{i18n.t('ui:selectAClass')}</option>
+              {classOptions.map(row => <option key={row.id} value={row.id}>{row.name}{row.deleted_at ? i18n.t('grades:archived2') : ''}</option>)}
             </select>
           </label>
           <Button type="submit" variant="primary" disabled={!selectedClass} aria-disabled={loadingGrades || undefined} aria-busy={loadingGrades || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70">
-            Display
+            {i18n.t('ui:display')}
           </Button>
         </form>
 
         {(selectedTerm?.deleted_at || selectedClass?.deleted_at) && (
           <div className="space-y-1 rounded-control border border-info-border bg-info-bg px-3 py-2 text-label text-info-fg">
-            {selectedTerm?.deleted_at && <p>The selected term is archived.</p>}
-            {selectedClass?.deleted_at && <p>The selected class is archived.</p>}
+            {selectedTerm?.deleted_at && <p>{i18n.t('grades:theSelectedTermIsArchived')}</p>}
+            {selectedClass?.deleted_at && <p>{i18n.t('grades:theSelectedClassIsArchived')}</p>}
           </div>
         )}
 

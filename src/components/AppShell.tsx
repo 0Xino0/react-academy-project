@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import { Menu } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Navbar from './Navbar';
@@ -30,12 +31,12 @@ export default function AppShell({ navigation, children }: Props) {
   return (
     <div className="min-h-screen bg-canvas font-academy text-body text-ink">
       <a href="#main-content" className="academy-focus absolute start-4 top-2 z-10 -translate-y-[200%] rounded-control bg-surface p-3 text-primary underline focus:translate-y-0">
-        Skip to content
+        {i18n.t('ui:skipToContent')}
       </a>
       <Navbar navigationToggle={
         <Button ref={menuButtonRef} aria-haspopup="dialog" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}>
           <Menu size={18} aria-hidden="true" />
-          Menu
+          {i18n.t('ui:menu')}
         </Button>
       } />
       <div className="lg:grid lg:min-h-[calc(100dvh_-_4rem)] lg:grid-cols-[var(--width-sidebar)_minmax(0,1fr)]">
@@ -55,8 +56,8 @@ export default function AppShell({ navigation, children }: Props) {
       {navigationOpen && (
         <Dialog
           placement="start"
-          title="Menu"
-          closeLabel="Close navigation"
+          title={i18n.t('ui:menu')}
+          closeLabel={i18n.t('ui:closeNavigation')}
           returnFocusRef={menuButtonRef}
           fallbackFocusRef={mainRef}
           onClose={closeNavigation}

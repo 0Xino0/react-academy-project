@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import type { AxiosInstance } from 'axios';
 import { errorMessage } from './errorMessage.ts';
 import type { ApiGradeResponse, ApiGradesResponse, GradeEntry, GradeRecord, SaveGradesResponse } from '../types/Grades.ts';
@@ -7,11 +8,11 @@ import { withCalendarDisplay } from './calendar.ts';
 const positiveId = (id: number) => Number.isInteger(id) && id > 0;
 const validMark = (grade: unknown) => typeof grade === 'number' && Number.isFinite(grade) && grade >= 0 && grade <= 20;
 function classPath(id: number): string {
-  if (!positiveId(id)) throw new Error('A valid class is required.');
+  if (!positiveId(id)) throw new Error(i18n.t('grades:aValidClassIsRequired'));
   return `/classes/${id}/grades`;
 }
 function success(value: { status: boolean }) {
-  if (!value || value.status !== true) throw new Error('The grade request was not successful.');
+  if (!value || value.status !== true) throw new Error(i18n.t('grades:theGradeRequestWasNotSuccessful'));
 }
 function validRecord(row: GradeRecord, classId: number): boolean {
   return !!row && positiveId(row.id) && positiveId(row.student_id) && row.class_id === classId && validMark(row.grade)
@@ -19,9 +20,9 @@ function validRecord(row: GradeRecord, classId: number): boolean {
 }
 function records(rows: GradeRecord[], classId: number): void {
   if (!Array.isArray(rows) || !rows.every(row => validRecord(row, classId))
-    || new Set(rows.map(row => row.student_id)).size !== rows.length) throw new Error('Invalid grade list response.');
+    || new Set(rows.map(row => row.student_id)).size !== rows.length) throw new Error(i18n.t('grades:invalidGradeListResponse'));
 }
-export function gradeError(error: unknown, fallback = 'The grade request could not be completed.'): string {
+export function gradeError(error: unknown, fallback = i18n.t('grades:theGradeRequestCouldNotBeCompleted')): string {
   return errorMessage(error, fallback);
 }
 
@@ -32,11 +33,11 @@ export function gradeEntries(students: ApiStudent[], drafts: Record<number, stri
     const raw = (drafts[student.id] ?? '').trim();
     const old = previous.find(row => row.student_id === student.id);
     if (!raw) {
-      if (old) throw new Error(`The recorded grade for ${student.user.first_name} cannot be cleared. Enter a number from 0 to 20.`);
+      if (old) throw new Error(i18n.t('grades:cannotClearGrade', { name: student.user.first_name }));
       continue;
     }
     const grade = Number(raw);
-    if (!validMark(grade)) throw new Error('Every entered grade must be a number from 0 to 20.');
+    if (!validMark(grade)) throw new Error(i18n.t('grades:everyEnteredGradeMustBeANumberFrom'));
     if (!old || old.grade !== grade) entries.push({ student_id: student.id, grade });
   }
   return entries;
@@ -50,25 +51,25 @@ export function createGradesApi(client: AxiosInstance) {
       records(data.grades, classId);
       if (data.class?.id !== classId || typeof data.class.name !== 'string' || !Array.isArray(data.students)
         || !data.students.every(row => row && positiveId(row.id) && typeof row.user?.first_name === 'string' && typeof row.user?.last_name === 'string')
-        || new Set(data.students.map(row => row.id)).size !== data.students.length) throw new Error('Invalid class roster response.');
+        || new Set(data.students.map(row => row.id)).size !== data.students.length) throw new Error(i18n.t('grades:invalidClassRosterResponse'));
       return withCalendarDisplay(data);
     },
     async getGradesOfStudent(classId: number): Promise<ApiGradeResponse> {
       classPath(classId);
       const { data } = await client.get<ApiGradeResponse>(`/me/classes/${classId}/grades`);
       success(data);
-      if (data.grade !== null && (!validRecord(data.grade, classId) || data.grade.class?.id !== classId)) throw new Error('Invalid student grade response.');
+      if (data.grade !== null && (!validRecord(data.grade, classId) || data.grade.class?.id !== classId)) throw new Error(i18n.t('grades:invalidStudentGradeResponse'));
       return withCalendarDisplay(data);
     },
     async saveGrades(classId: number, entries: GradeEntry[]): Promise<SaveGradesResponse> {
       const url = classPath(classId);
       if (!entries.length || !entries.every(row => positiveId(row.student_id) && validMark(row.grade))
-        || new Set(entries.map(row => row.student_id)).size !== entries.length) throw new Error('Enter valid grades for distinct students before saving.');
+        || new Set(entries.map(row => row.student_id)).size !== entries.length) throw new Error(i18n.t('grades:enterValidGradesForDistinctStudentsBeforeSaving'));
       const { data } = await client.post<SaveGradesResponse>(`${url}/batch`, { grades: entries });
       success(data);
       records(data.grades, classId);
       if (data.grades.length !== entries.length || !entries.every(entry => data.grades.some(row => row.student_id === entry.student_id && row.grade === entry.grade))) {
-        throw new Error('The saved grades were not confirmed. Reload the class before trying again.');
+        throw new Error(i18n.t('grades:theSavedGradesWereNotConfirmedReloadThe'));
       }
       return withCalendarDisplay(data);
     },

@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import type { AxiosInstance } from 'axios';
 import { withCalendarDisplay } from './calendar.ts';
 import type { Course, CourseFormData, CourseResponse, CoursesResponse, DeleteCourseResponse } from '../types/Courses.ts';
@@ -13,26 +14,26 @@ function isCourse(value: unknown): value is Course {
 
 function requireSuccess(value: unknown): void {
   if (typeof value !== 'object' || value === null || !('status' in value) || value.status !== true) {
-    throw new Error('The course request was not successful.');
+    throw new Error(i18n.t('academics:theCourseRequestWasNotSuccessful'));
   }
 }
 
 function requireCourseResponse(value: CourseResponse, expectedId?: number): CourseResponse {
   requireSuccess(value);
-  if (!isCourse(value.data)) throw new Error('Invalid course response.');
-  if (expectedId !== undefined && value.data.id !== expectedId) throw new Error('The course response does not match the selected course.');
+  if (!isCourse(value.data)) throw new Error(i18n.t('academics:invalidCourseResponse'));
+  if (expectedId !== undefined && value.data.id !== expectedId) throw new Error(i18n.t('academics:theCourseResponseDoesNotMatchTheSelected'));
   return withCalendarDisplay(value);
 }
 
 function courseId(value: number): number {
-  if (!Number.isSafeInteger(value) || value <= 0) throw new Error('A valid course is required.');
+  if (!Number.isSafeInteger(value) || value <= 0) throw new Error(i18n.t('academics:aValidCourseIsRequired'));
   return value;
 }
 
 function coursePayload(form: CourseFormData): CourseFormData {
   const title = form.title.trim();
-  if (!title || [...title].length > 255) throw new Error('Course name must contain between 1 and 255 characters.');
-  if (!['Beginner', 'Intermediate', 'Advanced'].includes(form.level)) throw new Error('Select a valid course level.');
+  if (!title || [...title].length > 255) throw new Error(i18n.t('academics:courseNameMustContainBetween1And255'));
+  if (!['Beginner', 'Intermediate', 'Advanced'].includes(form.level)) throw new Error(i18n.t('academics:selectAValidCourseLevel'));
   return { title, level: form.level, description: form.description };
 }
 
@@ -41,7 +42,7 @@ export function createCoursesApi(client: AxiosInstance) {
     async getCourses(): Promise<CoursesResponse> {
       const { data } = await client.get<CoursesResponse>('/courses');
       requireSuccess(data);
-      if (!Array.isArray(data.data) || !data.data.every(isCourse)) throw new Error('Invalid course list response.');
+      if (!Array.isArray(data.data) || !data.data.every(isCourse)) throw new Error(i18n.t('academics:invalidCourseListResponse'));
       return withCalendarDisplay(data);
     },
     async getCourse(id: number): Promise<CourseResponse> {

@@ -53,6 +53,7 @@ function AppToaster() {
 }
 
 function App() {
+  useTranslation();
   return (
     <Router>
       <AppToaster />

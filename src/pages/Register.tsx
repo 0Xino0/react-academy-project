@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -23,30 +24,30 @@ const fields: ReadonlyArray<{
   hint?: string;
   halfWidth?: boolean;
 }> = [
-  { name: 'national_id', label: 'National ID', type: 'text' },
-  { name: 'first_name', label: 'First name', type: 'text', autoComplete: 'given-name', halfWidth: true },
-  { name: 'last_name', label: 'Last name', type: 'text', autoComplete: 'family-name', halfWidth: true },
-  { name: 'phone', label: 'Phone number', type: 'tel', autoComplete: 'tel', hint: 'Start with +98.' },
-  { name: 'email', label: 'Email address', type: 'email', autoComplete: 'email' },
-  { name: 'password', label: 'Password', type: 'password', autoComplete: 'new-password' },
-  { name: 'password_confirmation', label: 'Confirm password', type: 'password', autoComplete: 'new-password' },
+  { name: 'national_id', get label() { return i18n.t('ui:nationalId'); }, type: 'text' },
+  { name: 'first_name', get label() { return i18n.t('ui:firstName'); }, type: 'text', autoComplete: 'given-name', halfWidth: true },
+  { name: 'last_name', get label() { return i18n.t('ui:lastName'); }, type: 'text', autoComplete: 'family-name', halfWidth: true },
+  { name: 'phone', get label() { return i18n.t('ui:phoneNumber'); }, type: 'tel', autoComplete: 'tel', get hint() { return i18n.t('auth:startWith98'); } },
+  { name: 'email', get label() { return i18n.t('ui:emailAddress'); }, type: 'email', autoComplete: 'email' },
+  { name: 'password', get label() { return i18n.t('ui:password'); }, type: 'password', autoComplete: 'new-password' },
+  { name: 'password_confirmation', get label() { return i18n.t('ui:confirmPassword'); }, type: 'password', autoComplete: 'new-password' },
 ];
 
 const inputClasses =
   'academy-focus block min-h-control w-full rounded-control border bg-surface px-3 py-2 text-body text-ink';
-const passwordMismatch = 'Passwords do not match.';
-const registrationFailed = 'Registration failed. Please try again.';
+const passwordMismatch = () => i18n.t('ui:passwordsDoNotMatch');
+const registrationFailed = () => i18n.t('auth:registrationFailedPleaseTryAgain');
 
 function readRegisterError(error: unknown, submitted: RegisterData, current: FormData): RegisterFeedback {
   if (!axios.isAxiosError<RegisterErrorResponse>(error)) {
-    return { form: error instanceof Error && error.message ? error.message : registrationFailed };
+    return { form: error instanceof Error && error.message ? error.message : registrationFailed() };
   }
 
   const staleMessage = staleErrorMessage(error);
   if (staleMessage) return { form: staleMessage };
 
   if (error.code === 'ERR_NETWORK') {
-    return { form: 'Could not reach the server. Check your connection and try again.' };
+    return { form: i18n.t('auth:couldNotReachTheServerCheckYourConnection') };
   }
 
   const { status, data } = error.response ?? {};
@@ -72,15 +73,15 @@ function readRegisterError(error: unknown, submitted: RegisterData, current: For
     }
 
     if (Object.keys(fieldErrors).length) return { fields: fieldErrors };
-    if (hasFieldErrors) return { form: 'Check your updated details and try again.' };
-    return { form: message || 'Check your registration details and try again.' };
+    if (hasFieldErrors) return { form: i18n.t('auth:checkYourUpdatedDetailsAndTryAgain') };
+    return { form: message || i18n.t('auth:checkYourRegistrationDetailsAndTryAgain') };
   }
 
   if (status && status >= 500) {
-    return { form: 'Server error. Please try again later.' };
+    return { form: i18n.t('auth:serverErrorPleaseTryAgainLater') };
   }
 
-  return { form: message || registrationFailed };
+  return { form: message || registrationFailed() };
 }
 
 export default function Register() {
@@ -123,7 +124,7 @@ export default function Register() {
   const updateField = (name: RegisterField, value: string) => {
     setFormData(current => ({ ...current, [name]: value }));
     setFeedback(current => {
-      const clearMismatch = name === 'password' && current.fields?.password_confirmation === passwordMismatch;
+      const clearMismatch = name === 'password' && current.fields?.password_confirmation === passwordMismatch();
       if (!current.fields?.[name] && !clearMismatch) return current;
 
       const remaining = { ...current.fields };
@@ -138,8 +139,8 @@ export default function Register() {
     if (submitting.current) return;
 
     const fieldErrors: FieldErrors = {};
-    if (!formData.phone.startsWith('+98')) fieldErrors.phone = 'Phone number must start with +98.';
-    if (formData.password !== formData.password_confirmation) fieldErrors.password_confirmation = passwordMismatch;
+    if (!formData.phone.startsWith('+98')) fieldErrors.phone = i18n.t('auth:phoneNumberMustStartWith98');
+    if (formData.password !== formData.password_confirmation) fieldErrors.password_confirmation = passwordMismatch();
     if (Object.keys(fieldErrors).length) {
       showFeedback({ fields: fieldErrors });
       return;
@@ -153,7 +154,7 @@ export default function Register() {
     try {
       const apiResponse = await register(formData);
       sessionStore.saveAuth(apiResponse);
-      toast.success('Registration successful!');
+      toast.success(i18n.t('auth:registrationSuccessful'));
       navigate('/main-panel', { replace: true });
     } catch (error) {
       showFeedback(readRegisterError(error, formData, new FormData(submittedForm)));
@@ -171,9 +172,9 @@ export default function Register() {
       >
         <div className="mb-4 flex justify-end"><LanguageSwitch /></div>
         <h1 id="register-heading" className="mb-6 text-auth-title sm:text-auth-title-wide">
-          Create your account
+          {i18n.t('auth:createYourAccount')}
         </h1>
-        <p className="sr-only" role="status">{loading ? 'Creating account…' : ''}</p>
+        <p className="sr-only" role="status">{loading ? i18n.t('ui:creatingAccount') : ''}</p>
         <form ref={form} className="grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit} aria-busy={loading}>
           {feedback.form && (
             <p
@@ -214,18 +215,18 @@ export default function Register() {
             );
           })}
           <Button type="submit" variant="primary" disabled={loading} className="w-full sm:col-span-2">
-            {loading ? 'Creating account…' : (
+            {loading ? i18n.t('ui:creatingAccount') : (
               <>
                 <UserPlus aria-hidden="true" className="h-5 w-5" />
-                Create account
+                {i18n.t('auth:createAccount')}
               </>
             )}
           </Button>
         </form>
         <p className="mt-4 flex flex-wrap items-center gap-x-2 text-label text-ink-secondary">
-          Already have an account?
+          {i18n.t('auth:alreadyHaveAnAccount')}
           <Link to="/login" className="academy-focus inline-flex min-h-control min-w-control items-center justify-center rounded-control font-semibold text-primary underline underline-offset-4">
-            Sign in
+            {i18n.t('auth:signIn')}
           </Link>
         </p>
       </section>

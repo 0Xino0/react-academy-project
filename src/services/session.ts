@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import type { User } from '../types/auth.ts';
 
 export interface Session {
@@ -13,14 +14,14 @@ export interface SessionStorage {
 
 export class SessionDataError extends Error {
   constructor() {
-    super('Unable to start your session. Please check your account with the academy.');
+    super(i18n.t('auth:unableToStartYourSessionPleaseCheckYour'));
     this.name = 'SessionDataError';
   }
 }
 
 export class SessionChangedError extends Error {
   constructor() {
-    super('Your session has changed. Please try again.');
+    super(i18n.t('auth:yourSessionHasChangedPleaseTryAgain'));
     this.name = 'SessionChangedError';
   }
 }
@@ -107,7 +108,7 @@ export function createSessionStore(storage: SessionStorage | null, listen?: (not
   function persist(session: Session, newLogin: boolean): Session {
     const userJson = JSON.stringify(session.user);
     try {
-      if (!storage) throw new Error('Storage unavailable');
+      if (!storage) throw new Error(i18n.t('auth:storageUnavailable'));
       storage.setItem('token', session.token);
       storage.setItem('user', userJson);
     } catch {
@@ -116,7 +117,7 @@ export function createSessionStore(storage: SessionStorage | null, listen?: (not
       snapshot = null;
       epoch += 1;
       notify();
-      throw new Error('Your browser could not save the session. Please allow site storage and try again.');
+      throw new Error(i18n.t('auth:yourBrowserCouldNotSaveTheSessionPlease'));
     }
     unavailable = false;
     snapshot = session;

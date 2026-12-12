@@ -46,7 +46,7 @@ export const i18nReady = i18n.use(initReactI18next).init({
   fallbackLng: defaultLanguage,
   resources,
   defaultNS,
-  ns: [defaultNS],
+  ns: Object.keys(resources.en),
   interpolation: { escapeValue: false },
 });
 

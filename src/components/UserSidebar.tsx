@@ -1,13 +1,14 @@
+import i18n from '../i18n/index.ts';
 import { Home, BookOpen, GraduationCap, DollarSign } from 'lucide-react';
 import { NavLink, useMatch, useNavigate } from 'react-router-dom';
 import { useSession } from '../hooks/useSession';
 
 const links = [
-  { to: '/main-panel', label: 'Home', icon: Home },
-  { to: '/classes', label: 'Classes', icon: BookOpen },
-  { to: '/grades', label: 'Grades', icon: GraduationCap },
+  { to: '/main-panel', get label() { return i18n.t('ui:home'); }, icon: Home },
+  { to: '/classes', get label() { return i18n.t('ui:classes'); }, icon: BookOpen },
+  { to: '/grades', get label() { return i18n.t('ui:grades'); }, icon: GraduationCap },
 ];
-const paymentLink = { to: '/payment', label: 'Payment', icon: DollarSign };
+const paymentLink = { to: '/payment', get label() { return i18n.t('ui:payment'); }, icon: DollarSign };
 
 interface Props {
   responsive?: boolean;
@@ -23,7 +24,7 @@ export default function UserSidebar({ responsive, onNavigate }: Props = {}) {
 
   if (responsive) {
     return (
-      <nav aria-label={isStudent ? 'Student navigation' : 'Teacher navigation'} className="space-y-1">
+      <nav aria-label={isStudent ? i18n.t('ui:studentNavigation') : i18n.t('ui:teacherNavigation')} className="space-y-1">
         {visibleLinks.map(({ to, label, icon: Icon }) => {
           const currentSection = to === '/grades' && !!recordingGrades;
 
@@ -48,7 +49,7 @@ export default function UserSidebar({ responsive, onNavigate }: Props = {}) {
   return (
     <div className="w-64 min-h-[calc(100vh-64px)] bg-white shadow-sm p-4">
       <div className="mb-6">
-        <h2 className="text-sm font-medium text-gray-500">Menu</h2>
+        <h2 className="text-sm font-medium text-gray-500">{i18n.t('ui:menu')}</h2>
       </div>
       <nav className="space-y-1">
         {visibleLinks.map(({ to, label, icon: Icon }) => (
@@ -57,7 +58,7 @@ export default function UserSidebar({ responsive, onNavigate }: Props = {}) {
             onClick={() => navigate(to)}
             className="w-full flex items-center px-3 py-2.5 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-50"
           >
-            <Icon className="w-5 h-5 mr-3" />
+            <Icon className="w-5 h-5 me-3" />
             {label}
           </button>
         ))}

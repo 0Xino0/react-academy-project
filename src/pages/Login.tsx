@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -31,7 +32,7 @@ function readLoginError(error: unknown): LoginFeedback {
   if (!axios.isAxiosError<LoginErrorResponse>(error)) {
     const message = error instanceof Error && error.message
       ? error.message
-      : 'Unexpected error. Please try again.';
+      : i18n.t('auth:unexpectedErrorPleaseTryAgain');
     return { form: message };
   }
 
@@ -39,7 +40,7 @@ function readLoginError(error: unknown): LoginFeedback {
   if (staleMessage) return { form: staleMessage };
 
   if (error.code === 'ERR_NETWORK') {
-    return { form: 'Could not reach the server. Check your connection and try again.' };
+    return { form: i18n.t('auth:couldNotReachTheServerCheckYourConnection') };
   }
 
   const { status, data } = error.response ?? {};
@@ -50,18 +51,18 @@ function readLoginError(error: unknown): LoginFeedback {
     const password = readFieldError(data?.errors?.password);
     return email || password
       ? { email, password }
-      : { form: message || 'Check your sign-in details and try again.' };
+      : { form: message || i18n.t('auth:checkYourSignInDetailsAndTryAgain') };
   }
 
   if (status === 401) {
-    return { form: 'Invalid email or password.' };
+    return { form: i18n.t('auth:invalidEmailOrPassword') };
   }
 
   if (status && status >= 500) {
-    return { form: 'Server error. Please try again later.' };
+    return { form: i18n.t('auth:serverErrorPleaseTryAgainLater') };
   }
 
-  return { form: message || 'Sign-in failed. Please try again.' };
+  return { form: message || i18n.t('auth:signInFailedPleaseTryAgain') };
 }
 
 export default function Login() {
@@ -105,7 +106,7 @@ export default function Login() {
       if (emailInput.current?.value !== formData.email) delete nextFeedback.email;
       if (passwordInput.current?.value !== formData.password) delete nextFeedback.password;
       if (!nextFeedback.email && !nextFeedback.password && !nextFeedback.form) {
-        nextFeedback.form = 'Check your updated sign-in details and try again.';
+        nextFeedback.form = i18n.t('auth:checkYourUpdatedSignInDetailsAndTry');
       }
       pendingFocus.current = nextFeedback.email ? 'email' : nextFeedback.password ? 'password' : 'form';
       setFeedback(nextFeedback);
@@ -123,9 +124,9 @@ export default function Login() {
       >
         <div className="mb-4 flex justify-end"><LanguageSwitch /></div>
         <h1 id="login-heading" className="mb-6 text-auth-title sm:text-auth-title-wide">
-          Sign in to your account
+          {i18n.t('auth:signInToYourAccount')}
         </h1>
-        <p className="sr-only" role="status">{loading ? 'Signing in…' : ''}</p>
+        <p className="sr-only" role="status">{loading ? i18n.t('auth:signingIn') : ''}</p>
         <form className="space-y-4" onSubmit={handleSubmit} aria-busy={loading}>
           {feedback.form && (
             <p
@@ -138,7 +139,7 @@ export default function Login() {
             </p>
           )}
           <div className="space-y-1.5">
-            <label htmlFor="email" className="block text-label">Email address</label>
+            <label htmlFor="email" className="block text-label">{i18n.t('ui:emailAddress')}</label>
             <input
               ref={emailInput}
               id="email"
@@ -159,7 +160,7 @@ export default function Login() {
             )}
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="password" className="block text-label">Password</label>
+            <label htmlFor="password" className="block text-label">{i18n.t('ui:password')}</label>
             <input
               ref={passwordInput}
               id="password"
@@ -180,10 +181,10 @@ export default function Login() {
             )}
           </div>
           <Button type="submit" variant="primary" disabled={loading} className="w-full">
-            {loading ? 'Signing in…' : (
+            {loading ? i18n.t('auth:signingIn') : (
               <>
                 <LogIn aria-hidden="true" className="h-5 w-5" />
-                Sign in
+                {i18n.t('auth:signIn')}
               </>
             )}
           </Button>
@@ -194,7 +195,7 @@ export default function Login() {
           onClick={() => navigate('/register')}
           disabled={loading}
         >
-          Create an account
+          {i18n.t('auth:createAnAccount')}
         </Button>
       </section>
     </main>

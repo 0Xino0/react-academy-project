@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import type { AxiosInstance } from 'axios';
 import { errorMessage } from './errorMessage.ts';
 import type { ApiSchedule, ApiScheduleFormData, ApiScheduleResponse, ApiSchedulesResponse, DeleteScheduleResponse } from '../types/Schedule.ts';
@@ -6,7 +7,7 @@ import { timeForInput, withCalendarDisplay } from './calendar.ts';
 function payload(form: ApiScheduleFormData): ApiScheduleFormData {
   const start = timeForInput(form.start_time);
   const end = timeForInput(form.end_time);
-  if (!start || !end) throw new Error('Enter valid start and end times.');
+  if (!start || !end) throw new Error(i18n.t('scheduling:enterValidStartAndEndTimes'));
   return {
     day_of_week: form.day_of_week.toLowerCase(),
     start_time: start.length === 5 ? `${start}:00` : start,
@@ -18,13 +19,13 @@ function rowPath(row: ApiSchedule): string {
   const term = row.class?.term_id;
   if (![term, row.class_id, row.id].every(value => Number.isInteger(value) && value > 0)
     || row.class.id !== row.class_id) {
-    throw new Error('Schedule identifiers are missing. Reload the schedule list.');
+    throw new Error(i18n.t('scheduling:scheduleIdentifiersAreMissingReloadTheScheduleList'));
   }
   return `/terms/${term}/classes/${row.class_id}/schedules/${row.id}`;
 }
 
 function single(data: ApiScheduleResponse): ApiScheduleResponse {
-  if (!data || data.status !== true || !data.schedule?.class) throw new Error('Invalid schedule response.');
+  if (!data || data.status !== true || !data.schedule?.class) throw new Error(i18n.t('scheduling:invalidScheduleResponse'));
   return withCalendarDisplay(data);
 }
 
@@ -34,13 +35,13 @@ export function scheduleErrorMessage(error: unknown, fallback: string): string {
 
 export function createSchedulesApi(client: AxiosInstance) {
   async function list(url: string, termId: number): Promise<ApiSchedulesResponse> {
-    if (!Number.isSafeInteger(termId) || termId <= 0) throw new Error('A valid term is required.');
+    if (!Number.isSafeInteger(termId) || termId <= 0) throw new Error(i18n.t('ui:aValidTermIsRequired'));
     const { data } = await client.get<ApiSchedulesResponse>(url);
     if (!data || data.status !== true || !Array.isArray(data.schedules)
       || !data.schedules.every(row => row && Number.isSafeInteger(row.id) && row.id > 0
         && Number.isSafeInteger(row.class_id) && row.class_id > 0
         && row.class?.id === row.class_id && row.class.term_id === termId && typeof row.class.name === 'string')) {
-      throw new Error('Invalid schedule list response.');
+      throw new Error(i18n.t('scheduling:invalidScheduleListResponse'));
     }
     return withCalendarDisplay(data);
   }
@@ -59,7 +60,7 @@ export function createSchedulesApi(client: AxiosInstance) {
     },
     async deleteSchedule(row: ApiSchedule): Promise<DeleteScheduleResponse> {
       const { data } = await client.delete<DeleteScheduleResponse>(rowPath(row));
-      if (!data || data.status !== true || data.schedule !== null) throw new Error('Schedule deletion was not confirmed.');
+      if (!data || data.status !== true || data.schedule !== null) throw new Error(i18n.t('scheduling:scheduleDeletionWasNotConfirmed'));
       return data;
     },
   };

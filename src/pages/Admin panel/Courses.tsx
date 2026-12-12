@@ -1,3 +1,5 @@
+import { courseLevelLabel, isolateText } from '../../i18n/presentation';
+import i18n from '../../i18n/index.ts';
 import { useRef } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import AdminSidebar from '../../components/AdminSidebar';
@@ -30,19 +32,19 @@ function CourseName({ course, disabled, onOpen }: CourseRowProps) {
 }
 
 function CourseLevel({ level }: { level: string }) {
-  return <bdi className="max-w-full rounded-badge bg-surface-subtle px-2 py-1 text-meta text-ink-secondary [overflow-wrap:anywhere]">{level}</bdi>;
+  return <bdi className="max-w-full rounded-badge bg-surface-subtle px-2 py-1 text-meta text-ink-secondary [overflow-wrap:anywhere]">{courseLevelLabel(level)}</bdi>;
 }
 
 function CourseActions({ course, disabled, onOpen }: CourseRowProps) {
   return (
     <div className="flex flex-wrap gap-1">
-      <Button variant="quiet" aria-label={'Edit ' + course.title} disabled={disabled} onClick={event => onOpen('edit', course.id, event.currentTarget)}>
+      <Button variant="quiet" aria-label={i18n.t('academics:editNamedCourse', { name: course.title })} disabled={disabled} onClick={event => onOpen('edit', course.id, event.currentTarget)}>
         <Pencil size={16} aria-hidden="true" />
-        <span className="md:sr-only">Edit</span>
+        <span className="md:sr-only">{i18n.t('ui:edit')}</span>
       </Button>
-      <Button variant="quiet" aria-label={'Delete ' + course.title} disabled={disabled} onClick={event => onOpen('delete', course.id, event.currentTarget)}>
+      <Button variant="quiet" aria-label={i18n.t('academics:deleteNamedCourse', { name: course.title })} disabled={disabled} onClick={event => onOpen('delete', course.id, event.currentTarget)}>
         <Trash2 size={16} aria-hidden="true" />
-        <span className="md:sr-only">Delete</span>
+        <span className="md:sr-only">{i18n.t('ui:delete')}</span>
       </Button>
     </div>
   );
@@ -67,7 +69,7 @@ export default function Courses() {
   return (
     <AppShell navigation={onNavigate => <AdminSidebar responsive onNavigate={onNavigate} />}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 ref={headingRef} id="courses-heading" tabIndex={-1} className="text-page-title lg:text-page-title-wide">Courses</h1>
+        <h1 ref={headingRef} id="courses-heading" tabIndex={-1} className="text-page-title lg:text-page-title-wide">{i18n.t('ui:courses')}</h1>
         <Button
           variant="primary"
           onClick={event => {
@@ -77,13 +79,13 @@ export default function Courses() {
           disabled={loading || !!listError || busy || state.editor !== null || state.toDelete !== null}
         >
           <Plus size={20} aria-hidden="true" />
-          Add Course
+          {i18n.t('academics:addCourse')}
         </Button>
       </div>
 
       {loading ? (
         <div className="space-y-3 rounded-panel border border-divider bg-surface p-4 sm:p-6">
-          <p role="status" className="text-label text-ink-secondary">Loading courses...</p>
+          <p role="status" className="text-label text-ink-secondary">{i18n.t('academics:loadingCourses')}</p>
           <div aria-hidden="true" className="space-y-3">
             <div className="h-3 w-2/3 rounded-control bg-surface-subtle" />
             <div className="h-3 w-1/2 rounded-control bg-surface-subtle" />
@@ -96,20 +98,20 @@ export default function Courses() {
           <Button onClick={() => {
             headingRef.current?.focus();
             void controller.reload();
-          }}>Retry</Button>
+          }}>{i18n.t('ui:retry')}</Button>
         </div>
       ) : courses.length === 0 ? (
         <div className="rounded-panel border border-divider bg-surface p-4 sm:p-6">
-          <h2 className="text-section-title">No courses found</h2>
-          <p className="mt-2 text-ink-secondary">Add a course to get started.</p>
+          <h2 className="text-section-title">{i18n.t('academics:noCoursesFound')}</h2>
+          <p className="mt-2 text-ink-secondary">{i18n.t('academics:addACourseToGetStarted')}</p>
         </div>
       ) : (
         <div className="rounded-panel border border-divider bg-surface">
-          <ul aria-label="Courses" className="divide-y divide-divider md:hidden">
+          <ul aria-label={i18n.t('ui:courses')} className="divide-y divide-divider md:hidden">
             {courses.map(course => (
               <li key={course.id} className="min-w-0 px-4 py-3">
                 <CourseName course={course} disabled={busy} onOpen={openCourse} />
-                <p className="mt-1 text-label text-ink-secondary">Level <CourseLevel level={course.level} /></p>
+                <p className="mt-1 text-label text-ink-secondary">{i18n.t('academics:level')} <CourseLevel level={course.level} /></p>
                 {course.description && (
                   <p dir="auto" className="mt-3 line-clamp-2 text-label font-normal text-ink-secondary [overflow-wrap:anywhere]">{course.description}</p>
                 )}
@@ -127,10 +129,10 @@ export default function Courses() {
             </colgroup>
             <thead className="border-b border-divider bg-surface-subtle">
               <tr>
-                <th scope="col" className="rounded-ss-panel px-4 py-3 text-start text-label font-semibold text-ink-secondary">Name</th>
-                <th scope="col" className="px-3 py-3 text-start text-label font-semibold text-ink-secondary">Level</th>
-                <th scope="col" className="px-3 py-3 text-start text-label font-semibold text-ink-secondary">Description</th>
-                <th scope="col" className="rounded-se-panel px-3 py-3 text-start text-label font-semibold text-ink-secondary">Actions</th>
+                <th scope="col" className="rounded-ss-panel px-4 py-3 text-start text-label font-semibold text-ink-secondary">{i18n.t('ui:name')}</th>
+                <th scope="col" className="px-3 py-3 text-start text-label font-semibold text-ink-secondary">{i18n.t('academics:level')}</th>
+                <th scope="col" className="px-3 py-3 text-start text-label font-semibold text-ink-secondary">{i18n.t('academics:description')}</th>
+                <th scope="col" className="rounded-se-panel px-3 py-3 text-start text-label font-semibold text-ink-secondary">{i18n.t('ui:actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-divider">
@@ -167,21 +169,21 @@ export default function Courses() {
 
       {state.toDelete && (
         <Dialog
-          title="Delete Course"
-          closeLabel="Close course deletion"
-          busyMessage={deleting ? 'Deleting course...' : undefined}
+          title={i18n.t('academics:deleteCourse')}
+          closeLabel={i18n.t('academics:closeCourseDeletion')}
+          busyMessage={deleting ? i18n.t('academics:deletingCourse') : undefined}
           returnFocusRef={returnFocusRef}
           fallbackFocusRef={headingRef}
           onClose={controller.closeDelete}
         >
-          <p lang="fa" dir="rtl" className="mb-4 text-body text-ink-secondary [overflow-wrap:anywhere]">
-            حذف دوره «<bdi>{state.toDelete.title}</bdi>» به‌صورت منطقی، تمام کلاس‌ها و برنامه‌های وابسته را از مدار خارج و ثبت‌نام‌های فعال آن‌ها را لغو می‌کند. مانده همان کلاس‌ها بخشوده می‌شود و اصل مبالغ، پرداخت‌ها و نمره‌ها در سوابق باقی می‌مانند.
+          <p className="mb-4 text-body text-ink-secondary [overflow-wrap:anywhere]">
+            {i18n.t('academics:archiveCourseWarning', { name: isolateText(state.toDelete.title) })}
           </p>
           {state.deleteError && <p role="alert" className="mb-4 text-danger-fg [overflow-wrap:anywhere]">{state.deleteError}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button data-dialog-initial-focus disabled={deleting} onClick={controller.closeDelete}>Cancel</Button>
+            <Button data-dialog-initial-focus disabled={deleting} onClick={controller.closeDelete}>{i18n.t('ui:cancel')}</Button>
             <Button variant="destructive" disabled={deleting} onClick={() => void controller.confirmDelete()}>
-              {deleting ? 'Deleting...' : 'Delete'}
+              {deleting ? i18n.t('academics:deleting') : i18n.t('ui:delete')}
             </Button>
           </div>
         </Dialog>
@@ -189,22 +191,22 @@ export default function Courses() {
 
       {state.detailOpen && (
         <Dialog
-          title={<>Course Details — <bdi>{state.detail?.title ?? state.detailTarget?.title}</bdi></>}
-          closeLabel="Close course details"
+          title={<>{i18n.t('academics:courseDetails')} <bdi>{state.detail?.title ?? state.detailTarget?.title}</bdi></>}
+          closeLabel={i18n.t('academics:closeCourseDetails')}
           returnFocusRef={returnFocusRef}
           fallbackFocusRef={headingRef}
           onClose={controller.closeDetails}
         >
-          {state.loadingDetails ? <p role="status" className="text-ink-secondary">Loading course details...</p>
+          {state.loadingDetails ? <p role="status" className="text-ink-secondary">{i18n.t('academics:loadingCourseDetails')}</p>
             : state.detailError ? <p role="alert" className="text-danger-fg [overflow-wrap:anywhere]">{state.detailError}</p>
             : state.detail && (
               <dl className="space-y-4">
-                <div><dt className="text-label text-ink-secondary">Title</dt><dd dir="auto" className="mt-1 [overflow-wrap:anywhere]">{state.detail.title}</dd></div>
-                <div><dt className="text-label text-ink-secondary">Level</dt><dd className="mt-1"><CourseLevel level={state.detail.level} /></dd></div>
-                <div><dt className="text-label text-ink-secondary">Description</dt><dd dir="auto" className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{state.detail.description ?? '—'}</dd></div>
+                <div><dt className="text-label text-ink-secondary">{i18n.t('academics:title')}</dt><dd dir="auto" className="mt-1 [overflow-wrap:anywhere]">{state.detail.title}</dd></div>
+                <div><dt className="text-label text-ink-secondary">{i18n.t('academics:level')}</dt><dd className="mt-1"><CourseLevel level={state.detail.level} /></dd></div>
+                <div><dt className="text-label text-ink-secondary">{i18n.t('academics:description')}</dt><dd dir="auto" className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{state.detail.description ?? '—'}</dd></div>
               </dl>
             )}
-          <div className="mt-6 flex justify-end"><Button onClick={controller.closeDetails}>Close</Button></div>
+          <div className="mt-6 flex justify-end"><Button onClick={controller.closeDetails}>{i18n.t('ui:close')}</Button></div>
         </Dialog>
       )}
     </AppShell>

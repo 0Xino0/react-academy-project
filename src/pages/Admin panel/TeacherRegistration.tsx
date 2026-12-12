@@ -1,3 +1,4 @@
+import i18n from '../../i18n/index.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
@@ -35,20 +36,20 @@ const initialForm: TeacherRegistrationData = {
 };
 
 const fields: readonly FieldDefinition[] = [
-  { name: 'national_id', label: 'National ID', type: 'text', hint: 'Enter 10 digits, including any leading zero.', pattern: '[0-9]{10}', maxLength: 10 },
-  { name: 'first_name', label: 'First name', type: 'text', maxLength: 255 },
-  { name: 'last_name', label: 'Last name', type: 'text', maxLength: 255 },
-  { name: 'phone', label: 'Phone number', type: 'tel', hint: 'Start with +989, followed by 9 digits.', pattern: '[+]989[0-9]{9}' },
-  { name: 'email', label: 'Email address', type: 'email' },
-  { name: 'password', label: 'Password', type: 'password', hint: 'Use at least 8 characters.' },
-  { name: 'password_confirmation', label: 'Confirm password', type: 'password' },
+  { name: 'national_id', get label() { return i18n.t('ui:nationalId'); }, type: 'text', get hint() { return i18n.t('people:enter10DigitsIncludingAnyLeadingZero'); }, pattern: '[0-9]{10}', maxLength: 10 },
+  { name: 'first_name', get label() { return i18n.t('ui:firstName'); }, type: 'text', maxLength: 255 },
+  { name: 'last_name', get label() { return i18n.t('ui:lastName'); }, type: 'text', maxLength: 255 },
+  { name: 'phone', get label() { return i18n.t('ui:phoneNumber'); }, type: 'tel', get hint() { return i18n.t('people:startWith989FollowedBy9Digits'); }, pattern: '[+]989[0-9]{9}' },
+  { name: 'email', get label() { return i18n.t('ui:emailAddress'); }, type: 'email' },
+  { name: 'password', get label() { return i18n.t('ui:password'); }, type: 'password', get hint() { return i18n.t('people:useAtLeast8Characters'); } },
+  { name: 'password_confirmation', get label() { return i18n.t('ui:confirmPassword'); }, type: 'password' },
 ];
 
-const phoneError = 'Enter an Iranian mobile number in +989xxxxxxxxx format.';
-const nationalIdError = 'National ID must have exactly 10 digits.';
-const passwordLengthError = 'Use at least 8 characters.';
-const passwordMismatch = 'Passwords do not match.';
-const fallbackError = 'The teacher account could not be created. Please try again.';
+const phoneError = () => i18n.t('people:enterAnIranianMobileNumberIn989xxxxxxxxxFormat');
+const nationalIdError = () => i18n.t('people:nationalIdMustHaveExactly10Digits');
+const passwordLengthError = () => i18n.t('people:useAtLeast8Characters');
+const passwordMismatch = () => i18n.t('ui:passwordsDoNotMatch');
+const fallbackError = () => i18n.t('people:theTeacherAccountCouldNotBeCreatedPlease');
 const inputClasses =
   'academy-focus block min-h-control w-full min-w-0 rounded-control border bg-surface px-3 py-2 text-body text-ink disabled:bg-disabled-surface disabled:text-ink-muted';
 
@@ -82,16 +83,17 @@ function readError(error: unknown): Feedback {
     }
   }
 
-  const message = peopleError(error, fallbackError);
-  return { form: typeof message === 'string' && message.trim() ? message : fallbackError };
+  const message = peopleError(error, fallbackError());
+  return { form: typeof message === 'string' && message.trim() ? message : fallbackError() };
 }
 
 function nativeError(input: HTMLInputElement, field: FieldDefinition) {
-  if (input.validity.valueMissing) return field.label + ' is required.';
-  if (input.validity.patternMismatch) return field.name === 'national_id' ? nationalIdError : phoneError;
-  if (input.validity.typeMismatch) return 'Enter a valid email address.';
-  if (input.validity.tooShort) return passwordLengthError;
-  return input.validationMessage;
+  if (input.validity.valueMissing) return i18n.t('people:requiredField', { field: field.label });
+  if (input.validity.patternMismatch) return field.name === 'national_id' ? nationalIdError() : phoneError();
+  if (input.validity.typeMismatch) return i18n.t('people:enterAValidEmailAddress');
+  if (input.validity.tooShort) return passwordLengthError();
+  if (input.validity.tooLong) return i18n.t('people:fieldTooLong', { field: field.label, max: input.maxLength });
+  return i18n.t('people:invalidField', { field: field.label });
 }
 
 export default function TeacherRegistration() {
@@ -142,7 +144,7 @@ export default function TeacherRegistration() {
     setForm(previous => ({ ...previous, [name]: value }));
     setCreated(false);
     setFeedback(previous => {
-      const clearMismatch = name === 'password' && previous.fields?.password_confirmation === passwordMismatch;
+      const clearMismatch = name === 'password' && previous.fields?.password_confirmation === passwordMismatch();
       if (!previous.fields?.[name] && !clearMismatch) return previous;
 
       const remaining = { ...previous.fields };
@@ -158,10 +160,10 @@ export default function TeacherRegistration() {
 
     setCreated(false);
     const errors: FieldErrors = {};
-    if (!/^\d{10}$/.test(form.national_id)) errors.national_id = nationalIdError;
-    if (!/^\+989\d{9}$/.test(form.phone)) errors.phone = phoneError;
-    if (form.password.length < 8) errors.password = passwordLengthError;
-    if (form.password !== form.password_confirmation) errors.password_confirmation = passwordMismatch;
+    if (!/^\d{10}$/.test(form.national_id)) errors.national_id = nationalIdError();
+    if (!/^\+989\d{9}$/.test(form.phone)) errors.phone = phoneError();
+    if (form.password.length < 8) errors.password = passwordLengthError();
+    if (form.password !== form.password_confirmation) errors.password_confirmation = passwordMismatch();
     if (Object.keys(errors).length) {
       showFeedback({ fields: errors });
       return;
@@ -193,13 +195,13 @@ export default function TeacherRegistration() {
     <AppShell navigation={onNavigate => <AdminSidebar responsive onNavigate={onNavigate} />}>
       <section aria-labelledby="teacher-registration-heading" className="max-w-2xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h1 id="teacher-registration-heading" className="text-page-title lg:text-page-title-wide">Register teacher</h1>
+          <h1 id="teacher-registration-heading" className="text-page-title lg:text-page-title-wide">{i18n.t('people:registerTeacher')}</h1>
           <Link
             to="/admin/teachers"
             className="academy-focus inline-flex min-h-control items-center gap-2 rounded-control px-2 text-label text-primary hover:bg-surface-hover"
           >
-            <ArrowLeft size={16} aria-hidden="true" />
-            Back to teachers
+            <ArrowLeft size={16} aria-hidden="true" className="rtl:rotate-180" />
+            {i18n.t('people:backToTeachers')}
           </Link>
         </div>
 
@@ -211,7 +213,7 @@ export default function TeacherRegistration() {
             ? 'academy-focus rounded-control border border-success-border bg-success-bg px-3 py-2 text-success-fg'
             : 'sr-only'}
         >
-          {loading ? 'Creating teacher account…' : created ? 'Teacher account created.' : ''}
+          {loading ? i18n.t('people:creatingTeacherAccount') : created ? i18n.t('people:teacherAccountCreated') : ''}
         </p>
 
         <form ref={formElement} onSubmit={submit} aria-busy={loading} className="space-y-4 rounded-panel border border-divider bg-surface p-4 sm:p-6">
@@ -260,7 +262,7 @@ export default function TeacherRegistration() {
             })}
 
             <Button type="submit" variant="primary" disabled={loading} className="w-full sm:col-span-2 sm:w-auto sm:justify-self-start">
-              {loading ? 'Creating account…' : 'Create teacher account'}
+              {loading ? i18n.t('ui:creatingAccount') : i18n.t('people:createTeacherAccount')}
             </Button>
           </fieldset>
         </form>

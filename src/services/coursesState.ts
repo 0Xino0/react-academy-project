@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import type { Course, CourseFormData } from '../types/Courses.ts';
 import type { createCoursesApi } from './courses.ts';
 import { academicErrorMessage } from './academics.ts';
@@ -57,10 +58,10 @@ export function createCoursesController(api: CoursesApi, ownerId?: string, onSuc
     try {
       const response = await api.getCourses();
       if (!isCurrent()) return;
-      if (!response.status) throw new Error(response.message || 'Could not load courses.');
+      if (!response.status) throw new Error(response.message || i18n.t('academics:couldNotLoadCourses'));
       update({ courses: response.data });
     } catch (error) {
-      if (isCurrent()) update({ listError: academicErrorMessage(error, 'Could not load courses.') });
+      if (isCurrent()) update({ listError: academicErrorMessage(error, i18n.t('academics:couldNotLoadCourses')) });
     } finally {
       if (isCurrent()) update({ loading: false });
     }
@@ -78,10 +79,10 @@ export function createCoursesController(api: CoursesApi, ownerId?: string, onSuc
     try {
       const response = await api.getCourse(id);
       if (!isCurrent()) return;
-      if (!response.status) throw new Error(response.message || 'Could not load course details.');
+      if (!response.status) throw new Error(response.message || i18n.t('academics:couldNotLoadCourseDetails'));
       update({ detail: response.data });
     } catch (error) {
-      if (isCurrent()) update({ detailError: academicErrorMessage(error, 'Could not load course details.') });
+      if (isCurrent()) update({ detailError: academicErrorMessage(error, i18n.t('academics:couldNotLoadCourseDetails')) });
     } finally {
       if (isCurrent()) update({ loadingDetails: false });
     }
@@ -100,7 +101,7 @@ export function createCoursesController(api: CoursesApi, ownerId?: string, onSuc
         ? await api.updateCourse(selected.id, payload)
         : await api.createCourse(payload);
       if (!current(version)) return;
-      if (!response.status) throw new Error(response.message || 'The course could not be saved.');
+      if (!response.status) throw new Error(response.message || i18n.t('academics:theCourseCouldNotBeSaved'));
       listRequest += 1;
       update({
         courses: kind === 'edit' && selected
@@ -109,9 +110,9 @@ export function createCoursesController(api: CoursesApi, ownerId?: string, onSuc
         loading: false, editor: null, editorCourse: null, form: emptyForm(),
         saving: false, formError: null, ...resetDetails(),
       });
-      notice = kind === 'edit' ? 'Course updated successfully' : 'Course added successfully';
+      notice = kind === 'edit' ? i18n.t('academics:courseUpdatedSuccessfully') : i18n.t('academics:courseAddedSuccessfully');
     } catch (error) {
-      if (current(version)) update({ formError: academicErrorMessage(error, 'The course could not be saved.') });
+      if (current(version)) update({ formError: academicErrorMessage(error, i18n.t('academics:theCourseCouldNotBeSaved')) });
     } finally {
       if (current(version) && state.saving) update({ saving: false });
     }
@@ -127,7 +128,7 @@ export function createCoursesController(api: CoursesApi, ownerId?: string, onSuc
     try {
       const response = await api.deleteCourse(selected.id);
       if (!current(version)) return;
-      if (!response.status) throw new Error(response.message || 'Could not archive the course.');
+      if (!response.status) throw new Error(response.message || i18n.t('academics:couldNotArchiveTheCourse'));
       listRequest += 1;
       update({
         courses: state.courses.filter(row => row.id !== selected.id),
@@ -135,11 +136,11 @@ export function createCoursesController(api: CoursesApi, ownerId?: string, onSuc
       });
       confirmed = true;
     } catch (error) {
-      if (current(version)) update({ deleteError: academicErrorMessage(error, 'Could not archive the course.') });
+      if (current(version)) update({ deleteError: academicErrorMessage(error, i18n.t('academics:couldNotArchiveTheCourse')) });
     } finally {
       if (current(version) && state.deleting) update({ deleting: false });
     }
-    if (confirmed && current(version)) onSuccess?.('Course and its classes archived.');
+    if (confirmed && current(version)) onSuccess?.(i18n.t('academics:courseAndItsClassesArchived'));
   }
 
   return {

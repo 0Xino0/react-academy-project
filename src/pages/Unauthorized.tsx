@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import { useEffect, useRef } from 'react';
 import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -32,15 +33,15 @@ export default function Unauthorized() {
           aria-describedby="denied-description"
           className="text-auth-title focus:outline-none sm:text-auth-title-wide"
         >
-          Access denied
+          {i18n.t('auth:accessDenied')}
         </h1>
         <p id="denied-description" className="mt-2 text-ink-secondary">
-          Your account does not have permission to view this page. Contact your administrator if you think you should have access.
+          {i18n.t('auth:yourAccountDoesNotHavePermissionToView')}
         </p>
 
         <Button variant="primary" className="mt-6 w-full sm:w-auto" onClick={() => navigate(-1)}>
-          <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-          Go back
+          <ArrowLeft aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
+          {i18n.t('auth:goBack2')}
         </Button>
       </section>
     </main>

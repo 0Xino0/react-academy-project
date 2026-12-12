@@ -1,3 +1,5 @@
+import { numberLabel } from '../../i18n/presentation';
+import i18n from '../../i18n/index.ts';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AppShell from '../../components/AppShell';
@@ -24,7 +26,7 @@ function inputId(student: ApiStudent) {
 }
 
 function fieldError(input: HTMLInputElement, student: ApiStudent, saved: GradeRecord | undefined) {
-  if (!input.validity.valid) return 'Enter a number from 0 to 20.';
+  if (!input.validity.valid) return i18n.t('grades:enterANumberFrom0To20');
   try {
     gradeEntries([student], { [student.id]: input.value }, saved ? [saved] : []);
     return '';
@@ -101,7 +103,7 @@ function GradeForm({ classId }: { classId: number }) {
     try {
       const entries = gradeEntries(data.students, drafts, data.grades);
       if (!entries.length) {
-        setFeedback({ kind: 'note', message: 'No grade changes to save.' });
+        setFeedback({ kind: 'note', message: i18n.t('grades:noGradeChangesToSave') });
         return;
       }
       submitting.current = true;
@@ -113,7 +115,7 @@ function GradeForm({ classId }: { classId: number }) {
         ...data,
         grades: [...data.grades.filter(row => !savedIds.has(row.student_id)), ...response.grades],
       } });
-      setFeedback({ kind: 'success', message: 'Grades saved successfully.' });
+      setFeedback({ kind: 'success', message: i18n.t('grades:gradesSavedSuccessfully') });
     } catch (error) {
       if (current === version.current) setFeedback({ kind: 'error', message: gradeError(error) });
     } finally {
@@ -127,17 +129,17 @@ function GradeForm({ classId }: { classId: number }) {
   return (
     <div className="max-w-3xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 ref={heading} tabIndex={-1} className="text-page-title lg:text-page-title-wide">Record grades</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-page-title lg:text-page-title-wide">{i18n.t('grades:recordGrades')}</h1>
         <Link to="/grades" className="academy-focus inline-flex min-h-control items-center rounded-control text-label text-primary underline underline-offset-4 hover:text-primary-hover">
-          Back to grades
+          {i18n.t('grades:backToGrades')}
         </Link>
       </header>
 
-      {load.phase === 'loading' && <p role="status" className={`${panelClass} text-ink-secondary`}>Loading the class and its enrolled students…</p>}
+      {load.phase === 'loading' && <p role="status" className={`${panelClass} text-ink-secondary`}>{i18n.t('grades:loadingTheClassAndItsEnrolledStudents')}</p>}
       {load.phase === 'error' && (
         <div className="space-y-3 rounded-panel border border-danger-border bg-danger-bg p-4 text-danger-fg sm:p-5">
           <p role="alert" className="[overflow-wrap:anywhere]">{load.message}</p>
-          <Button onClick={() => { heading.current?.focus(); void loadClass(); }}>Reload class</Button>
+          <Button onClick={() => { heading.current?.focus(); void loadClass(); }}>{i18n.t('grades:reloadClass')}</Button>
         </div>
       )}
 
@@ -145,18 +147,18 @@ function GradeForm({ classId }: { classId: number }) {
         <section aria-labelledby="grade-class-heading" className={`${panelClass} space-y-4`}>
           <header className="space-y-1">
             <h2 id="grade-class-heading" className="text-section-title [overflow-wrap:anywhere]"><bdi>{data.class.name}</bdi></h2>
-            <p className="text-label text-ink-secondary">Active students: {data.students.length}</p>
+            <p className="text-label text-ink-secondary">{i18n.t('grades:activeStudents2')} {numberLabel(data.students.length)}</p>
           </header>
 
           {data.students.length === 0 ? (
-            <p className="rounded-control border border-divider bg-surface-subtle p-3 text-ink-secondary">No active enrolled students in this class.</p>
+            <p className="rounded-control border border-divider bg-surface-subtle p-3 text-ink-secondary">{i18n.t('grades:noActiveEnrolledStudentsInThisClass')}</p>
           ) : (
             <form noValidate onSubmit={submit} className="space-y-4">
-              <p className="text-ink-secondary">Enter a grade from 0 to 20. Blank new rows stay unrecorded. Only changed grades are saved.</p>
+              <p className="text-ink-secondary">{i18n.t('grades:enterAGradeFrom0To20Blank')}</p>
 
               {invalidStudents.length > 0 && (
                 <div ref={validation} role="group" tabIndex={-1} aria-labelledby="grade-validation-heading" className="academy-focus space-y-2 rounded-control border border-danger-border bg-danger-bg p-3 text-danger-fg">
-                  <h3 id="grade-validation-heading" className="text-label font-semibold">Check the highlighted grades</h3>
+                  <h3 id="grade-validation-heading" className="text-label font-semibold">{i18n.t('grades:checkTheHighlightedGrades')}</h3>
                   <ul className="list-disc space-y-1 ps-5 text-label">
                     {invalidStudents.map(student => (
                       <li key={student.id} className="[overflow-wrap:anywhere]">
@@ -170,7 +172,7 @@ function GradeForm({ classId }: { classId: number }) {
                 </div>
               )}
 
-              <ul role="list" aria-label="Active students" className="divide-y divide-divider rounded-control border border-divider">
+              <ul role="list" aria-label={i18n.t('grades:activeStudents')} className="divide-y divide-divider rounded-control border border-divider">
                 {data.students.map(student => {
                   const id = inputId(student);
                   const error = fieldErrors[student.id];
@@ -178,7 +180,7 @@ function GradeForm({ classId }: { classId: number }) {
                     <li key={student.id} className="grid items-start gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,16rem)] sm:gap-4 sm:px-4">
                       <p id={`${id}-student`} className="text-label font-semibold [overflow-wrap:anywhere] sm:pt-2"><bdi>{studentName(student)}</bdi></p>
                       <div className="grid min-w-0 gap-1.5">
-                        <label id={`${id}-label`} htmlFor={id} className="text-meta text-ink-secondary">Grade (0–20)</label>
+                        <label id={`${id}-label`} htmlFor={id} className="text-meta text-ink-secondary">{i18n.t('grades:grade020')}</label>
                         <input
                           id={id}
                           name={id}
@@ -213,10 +215,10 @@ function GradeForm({ classId }: { classId: number }) {
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Button type="submit" variant="primary" aria-disabled={saving || undefined} aria-busy={saving || undefined} className="w-full aria-disabled:cursor-wait aria-disabled:opacity-70 sm:w-auto">
-                  Save grades
+                  {i18n.t('grades:saveGrades')}
                 </Button>
                 <p role="status" className={saving || feedback?.kind === 'success' || feedback?.kind === 'note' ? 'text-label text-ink-secondary' : 'sr-only'}>
-                  {saving ? 'Saving grades…' : feedback?.kind !== 'error' ? feedback?.message : ''}
+                  {saving ? i18n.t('grades:savingGrades') : feedback?.kind !== 'error' ? feedback?.message : ''}
                 </p>
               </div>
               {feedback?.kind === 'error' && (

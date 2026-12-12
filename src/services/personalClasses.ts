@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import type { ApiSchedule, ApiSchedulesResponse } from '../types/Schedule.ts';
 import type { Term, TermsResponse } from '../types/Terms.ts';
 import { academicErrorMessage } from './academics.ts';
@@ -65,10 +66,10 @@ export function createPersonalClassesController<T extends PersonalClass>(api: Pe
     try {
       const response = await api.getTerms();
       if (!active || version !== lifetime) return;
-      if (!response.status) throw new Error(response.message || 'Unable to load terms.');
+      if (!response.status) throw new Error(response.message || i18n.t('scheduling:unableToLoadTerms'));
       update({ terms: response.terms });
     } catch (error) {
-      if (active && version === lifetime) update({ termsError: academicErrorMessage(error, 'Failed to fetch terms. Please try again later.') });
+      if (active && version === lifetime) update({ termsError: academicErrorMessage(error, i18n.t('scheduling:failedToFetchTermsPleaseTryAgainLater')) });
     } finally {
       if (active && version === lifetime) update({ loadingTerms: false });
     }
@@ -79,10 +80,10 @@ export function createPersonalClassesController<T extends PersonalClass>(api: Pe
     try {
       const response = await api.getClasses(term);
       if (!current()) return;
-      if (!response.status) throw new Error(response.message || 'Unable to load classes.');
+      if (!response.status) throw new Error(response.message || i18n.t('scheduling:unableToLoadClasses'));
       update({ classes: response.classes });
     } catch (error) {
-      if (current()) update({ classesError: academicErrorMessage(error, 'Failed to fetch classes. Please try again later.') });
+      if (current()) update({ classesError: academicErrorMessage(error, i18n.t('scheduling:failedToFetchClassesPleaseTryAgainLater')) });
     } finally {
       if (current()) update({ loadingClasses: false });
     }
@@ -100,10 +101,10 @@ export function createPersonalClassesController<T extends PersonalClass>(api: Pe
     try {
       const response = await api.getSchedules(term);
       if (!current()) return;
-      if (!response.status) throw new Error(response.message || 'Unable to load schedules.');
+      if (!response.status) throw new Error(response.message || i18n.t('scheduling:unableToLoadSchedules'));
       update({ schedules: response.schedules });
     } catch (error) {
-      if (current()) update({ schedulesError: scheduleErrorMessage(error, 'Failed to fetch schedules. Please try again later.') });
+      if (current()) update({ schedulesError: scheduleErrorMessage(error, i18n.t('scheduling:failedToFetchSchedulesPleaseTryAgainLater')) });
     } finally {
       if (current()) update({ loadingSchedules: false });
     }
@@ -117,14 +118,14 @@ export function createPersonalClassesController<T extends PersonalClass>(api: Pe
     try {
       const response = await api.cancelRegistration(row);
       if (!currentContext(version)) return;
-      if (!response.status) throw new Error(response.message || 'Enrollment could not be cancelled.');
+      if (!response.status) throw new Error(response.message || i18n.t('scheduling:enrollmentCouldNotBeCancelled'));
       classesRequest += 1;
       update({
         classes: state.classes.filter(item => item.id !== row.id), loadingClasses: false,
         ...resetSchedule(), selectedClass: null, cancelling: false, cancellationError: null,
       });
     } catch (error) {
-      if (currentContext(version)) update({ cancellationError: enrollmentError(error, 'Enrollment could not be cancelled.') });
+      if (currentContext(version)) update({ cancellationError: enrollmentError(error, i18n.t('scheduling:enrollmentCouldNotBeCancelled')) });
     } finally {
       if (currentContext(version) && state.cancelling) update({ cancelling: false });
     }

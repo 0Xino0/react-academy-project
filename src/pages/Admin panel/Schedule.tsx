@@ -1,3 +1,5 @@
+import { isolateText, termLabel, timeLabel, weekdayLabel } from '../../i18n/presentation';
+import i18n from '../../i18n/index.ts';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -6,7 +8,7 @@ import AppShell from '../../components/AppShell';
 import Button from '../../components/ui/Button';
 import Dialog from '../../components/ui/Dialog';
 import { getTerms, getSchedules, getClassesByTermId, createSchedule, updateSchedule, deleteSchedule } from '../../services/api';
-import { persianWeekday, timeForInput } from '../../services/calendar';
+import { timeForInput } from '../../services/calendar';
 import { scheduleErrorMessage } from '../../services/schedules';
 import type { ApiSchedule, ApiScheduleFormData } from '../../types/Schedule';
 import type { Term } from '../../types/Terms';
@@ -21,24 +23,20 @@ type TimeField = 'start_time' | 'end_time';
 const defaultDraft: ApiScheduleFormData = { day_of_week: 'monday', start_time: '00:00', end_time: '00:00' };
 const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const timeFields: { name: TimeField; label: string }[] = [
-  { name: 'start_time', label: 'Start time' },
-  { name: 'end_time', label: 'End time' },
+  { name: 'start_time', get label() { return i18n.t('scheduling:startTime'); } },
+  { name: 'end_time', get label() { return i18n.t('scheduling:endTime'); } },
 ];
 const controlClass = 'academy-focus block min-h-control w-full min-w-0 rounded-control border border-control-border bg-surface px-3 py-2 text-body text-ink disabled:bg-disabled-surface disabled:text-ink-muted';
 
-function termName(term: Term) {
-  return term.season.charAt(0).toUpperCase() + term.season.slice(1) + ' ' + term.year;
-}
-
 function ScheduleDay({ row }: { row: ApiSchedule }) {
-  return <span lang="fa" dir="rtl">{row.display?.day_of_week ?? '—'}</span>;
+  return <span>{weekdayLabel(row.day_of_week)}</span>;
 }
 
 function ScheduleTime({ row, name }: { row: ApiSchedule; name: TimeField }) {
-  const display = row.display?.[name];
+  const display = timeLabel(row[name]);
   if (!display || display === '—') return <span>—</span>;
 
-  return <time lang="fa" dir="ltr" dateTime={timeForInput(row[name])} className="whitespace-nowrap tabular-nums">{display}</time>;
+  return <time dir="ltr" dateTime={timeForInput(row[name])} className="whitespace-nowrap tabular-nums">{display}</time>;
 }
 
 function Notice({ children, error, onRetry }: { children: ReactNode; error?: boolean; onRetry?: () => void }) {
@@ -47,7 +45,7 @@ function Notice({ children, error, onRetry }: { children: ReactNode; error?: boo
       ? 'border-danger-border bg-danger-bg text-danger-fg'
       : 'border-divider bg-surface text-ink-secondary')}>
       <p role={error ? 'alert' : 'status'} className="[overflow-wrap:anywhere]">{children}</p>
-      {onRetry && <Button onClick={onRetry}>Retry</Button>}
+      {onRetry && <Button onClick={onRetry}>{i18n.t('ui:retry')}</Button>}
     </div>
   );
 }
@@ -58,28 +56,30 @@ type RowProps = {
 };
 
 function RowActions({ row, onOpen }: RowProps) {
-  const slot = [row.class.name, row.day_of_week, timeForInput(row.start_time)].join(', ');
+  const slot = i18n.t('scheduling:scheduleSlot', {
+    name: isolateText(row.class.name), day: weekdayLabel(row.day_of_week), time: isolateText(timeLabel(row.start_time)),
+  });
 
   return (
     <div className="flex flex-wrap gap-1">
-      <Button variant="quiet" title="Edit schedule" aria-label={'Edit schedule for ' + slot} onClick={event => onOpen('edit', row, event.currentTarget)}>
+      <Button variant="quiet" title={i18n.t('scheduling:editSchedule')} aria-label={i18n.t('scheduling:editNamedSchedule', { name: slot })} onClick={event => onOpen('edit', row, event.currentTarget)}>
         <Pencil size={16} aria-hidden="true" />
-        <span className="md:sr-only">Edit</span>
+        <span className="md:sr-only">{i18n.t('ui:edit')}</span>
       </Button>
-      <Button variant="quiet" title="Delete schedule" aria-label={'Delete schedule for ' + slot} onClick={event => onOpen('delete', row, event.currentTarget)}>
+      <Button variant="quiet" title={i18n.t('scheduling:deleteSchedule')} aria-label={i18n.t('scheduling:deleteNamedSchedule', { name: slot })} onClick={event => onOpen('delete', row, event.currentTarget)}>
         <Trash2 size={16} aria-hidden="true" />
-        <span className="md:sr-only">Delete</span>
+        <span className="md:sr-only">{i18n.t('ui:delete')}</span>
       </Button>
     </div>
   );
 }
 
 function ScheduleRows({ rows, onOpen }: { rows: ApiSchedule[]; onOpen: RowProps['onOpen'] }) {
-  const headers = ['Class name', 'Day of week', 'Start time', 'End time', 'Actions'];
+  const headers = [i18n.t('ui:className'), i18n.t('scheduling:dayOfWeek'), i18n.t('scheduling:startTime'), i18n.t('scheduling:endTime'), i18n.t('ui:actions')];
 
   return (
     <div className="rounded-panel border border-divider bg-surface">
-      <ul aria-label="Schedule" className="divide-y divide-divider md:hidden">
+      <ul aria-label={i18n.t('ui:schedule')} className="divide-y divide-divider md:hidden">
         {rows.map(row => (
           <li key={row.id} className="min-w-0 space-y-3 px-4 py-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -157,19 +157,19 @@ function ScheduleEditor({ terms, termId, classId, classes, draft, editing, busy,
       {error && <p role="alert" className="rounded-control border border-danger-border bg-danger-bg px-3 py-2 text-danger-fg [overflow-wrap:anywhere]">{error}</p>}
       <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2">
         <label className="min-w-0 space-y-1">
-          <span className="block text-label">Term</span>
+          <span className="block text-label">{i18n.t('ui:term')}</span>
           <select ref={termControl} name="term_id" className={controlClass} required disabled={!creating} data-dialog-initial-focus={creating ? true : undefined} value={termId ?? ''} onChange={event => onTerm(event.target.value)}>
-            <option value="">Select a term</option>
-            {terms.map(term => <option key={term.id} value={term.id}>{termName(term)}</option>)}
+            <option value="">{i18n.t('ui:selectATerm')}</option>
+            {terms.map(term => <option key={term.id} value={term.id}>{termLabel(term)}</option>)}
           </select>
         </label>
 
         <label className="min-w-0 space-y-1">
-          <span className="block text-label">Class</span>
+          <span className="block text-label">{i18n.t('ui:class')}</span>
           <select name="class_id" className={controlClass} required disabled={!canChooseClass} value={classId} onChange={event => onClass(event.target.value)}>
             {editing ? <option value={editing.class_id}>{editing.class.name}</option> : (
               <>
-                <option value="">Select a class</option>
+                <option value="">{i18n.t('ui:selectAClass')}</option>
                 {choices.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
               </>
             )}
@@ -177,7 +177,7 @@ function ScheduleEditor({ terms, termId, classId, classes, draft, editing, busy,
         </label>
 
         {creating && termId !== null && classes.phase === 'loading' && (
-          <p role="status" className="text-label text-ink-secondary sm:col-span-2">Loading classes…</p>
+          <p role="status" className="text-label text-ink-secondary sm:col-span-2">{i18n.t('ui:loadingClassesShort')}</p>
         )}
         {creating && termId !== null && classes.phase === 'error' && (
           <div className="sm:col-span-2">
@@ -188,13 +188,13 @@ function ScheduleEditor({ terms, termId, classId, classes, draft, editing, busy,
           </div>
         )}
         {creating && termId !== null && classes.phase === 'ready' && choices.length === 0 && (
-          <p role="status" className="text-label text-ink-secondary sm:col-span-2">No classes found for this term.</p>
+          <p role="status" className="text-label text-ink-secondary sm:col-span-2">{i18n.t('ui:noClassesFoundForThisTerm')}</p>
         )}
 
         <label className="min-w-0 space-y-1 sm:col-span-2">
-          <span className="block text-label">Day of week</span>
-          <select lang="fa" dir="rtl" name="day_of_week" className={controlClass} data-dialog-initial-focus={editing ? true : undefined} value={draft.day_of_week} onChange={event => onField('day_of_week', event.target.value)}>
-            {days.map(day => <option key={day} value={day}>{persianWeekday(day)}</option>)}
+          <span className="block text-label">{i18n.t('scheduling:dayOfWeek')}</span>
+          <select name="day_of_week" className={controlClass} data-dialog-initial-focus={editing ? true : undefined} value={draft.day_of_week} onChange={event => onField('day_of_week', event.target.value)}>
+            {days.map(day => <option key={day} value={day}>{weekdayLabel(day)}</option>)}
           </select>
         </label>
 
@@ -206,9 +206,9 @@ function ScheduleEditor({ terms, termId, classId, classes, draft, editing, busy,
         ))}
       </fieldset>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button disabled={busy} onClick={onClose}>Cancel</Button>
+        <Button disabled={busy} onClick={onClose}>{i18n.t('ui:cancel')}</Button>
         <Button type="submit" variant="primary" disabled={busy || (creating && (!canChooseClass || !classId))}>
-          {busy ? 'Saving schedule…' : editing ? 'Update schedule' : 'Create schedule'}
+          {busy ? i18n.t('scheduling:savingSchedule') : editing ? i18n.t('scheduling:updateSchedule') : i18n.t('scheduling:createSchedule')}
         </Button>
       </div>
     </form>
@@ -245,7 +245,7 @@ export default function Schedule() {
       setTerms({ phase: 'ready', data: terms });
       setTermId(terms[0]?.id ?? null);
     } catch (error) {
-      if (request === termRequest.current) setTerms({ phase: 'error', message: scheduleErrorMessage(error, 'Could not load terms.') });
+      if (request === termRequest.current) setTerms({ phase: 'error', message: scheduleErrorMessage(error, i18n.t('ui:couldNotLoadTerms')) });
     }
   }, []);
 
@@ -257,7 +257,7 @@ export default function Schedule() {
       if (request === scheduleRequest.current) setScheduleList({ termId: selected, result: { phase: 'ready', data: schedules } });
     } catch (error) {
       if (request === scheduleRequest.current) {
-        setScheduleList({ termId: selected, result: { phase: 'error', message: scheduleErrorMessage(error, 'Could not load schedules.') } });
+        setScheduleList({ termId: selected, result: { phase: 'error', message: scheduleErrorMessage(error, i18n.t('scheduling:couldNotLoadSchedules')) } });
       }
     }
   }, []);
@@ -270,7 +270,7 @@ export default function Schedule() {
       if (request === classRequest.current) setClassList({ termId: selected, result: { phase: 'ready', data: classes } });
     } catch (error) {
       if (request === classRequest.current) {
-        setClassList({ termId: selected, result: { phase: 'error', message: scheduleErrorMessage(error, 'Could not load classes.') } });
+        setClassList({ termId: selected, result: { phase: 'error', message: scheduleErrorMessage(error, i18n.t('ui:couldNotLoadClasses')) } });
       }
     }
   }, []);
@@ -333,16 +333,16 @@ export default function Schedule() {
     try {
       if (editor.mode === 'edit') {
         await updateSchedule(editor.row, draft);
-        toast.success('Schedule updated.');
+        toast.success(i18n.t('scheduling:scheduleUpdated'));
         await loadSchedules(editor.row.class.term_id, false);
       } else if (termId !== null) {
         await createSchedule(termId, Number(classId), draft);
-        toast.success('Schedule created.');
+        toast.success(i18n.t('scheduling:scheduleCreated'));
         await loadSchedules(termId, false);
       }
       setDialog(null);
     } catch (error) {
-      setError(scheduleErrorMessage(error, 'Could not save the schedule.'));
+      setError(scheduleErrorMessage(error, i18n.t('scheduling:couldNotSaveTheSchedule')));
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -356,11 +356,11 @@ export default function Schedule() {
     setError(null);
     try {
       await deleteSchedule(dialog.row);
-      toast.success('Schedule deleted.');
+      toast.success(i18n.t('scheduling:scheduleDeleted'));
       await loadSchedules(dialog.row.class.term_id, false);
       setDialog(null);
     } catch (error) {
-      setError(scheduleErrorMessage(error, 'Could not delete the schedule.'));
+      setError(scheduleErrorMessage(error, i18n.t('scheduling:couldNotDeleteTheSchedule')));
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -371,43 +371,43 @@ export default function Schedule() {
     <AppShell navigation={onNavigate => <AdminSidebar responsive onNavigate={onNavigate} />}>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="w-full min-w-0 space-y-3 sm:w-auto">
-          <h1 ref={heading} id="schedule-heading" tabIndex={-1} className="text-page-title lg:text-page-title-wide">Schedule</h1>
+          <h1 ref={heading} id="schedule-heading" tabIndex={-1} className="text-page-title lg:text-page-title-wide">{i18n.t('ui:schedule')}</h1>
           <label className="block max-w-xs space-y-1">
-            <span className="block text-label">Term</span>
+            <span className="block text-label">{i18n.t('ui:term')}</span>
             <select name="schedule-list-term" className={controlClass} value={termId ?? ''} disabled={terms.phase !== 'ready' || !termOptions.length || !!dialog} onChange={event => selectTerm(event.target.value)}>
-              <option value="">Select a term</option>
-              {termOptions.map(term => <option key={term.id} value={term.id}>{termName(term)}</option>)}
+              <option value="">{i18n.t('ui:selectATerm')}</option>
+              {termOptions.map(term => <option key={term.id} value={term.id}>{termLabel(term)}</option>)}
             </select>
           </label>
         </div>
         <Button variant="primary" disabled={terms.phase !== 'ready' || !termOptions.length || !!dialog} onClick={event => openCreate(event.currentTarget)}>
           <Plus size={20} aria-hidden="true" />
-          Create schedule
+          {i18n.t('scheduling:createSchedule')}
         </Button>
       </div>
 
-      {terms.phase === 'loading' ? <Notice>Loading terms…</Notice>
+      {terms.phase === 'loading' ? <Notice>{i18n.t('ui:loadingTermsShort')}</Notice>
         : terms.phase === 'error' ? (
           <Notice error onRetry={() => {
             heading.current?.focus();
             void loadTerms();
           }}>{terms.message}</Notice>
-        ) : termOptions.length === 0 ? <Notice>No terms available.</Notice>
-          : termId === null ? <Notice>Select a term to view its schedule.</Notice>
-            : visibleSchedules.phase === 'loading' ? <Notice>Loading schedules…</Notice>
+        ) : termOptions.length === 0 ? <Notice>{i18n.t('ui:noTermsAvailable')}</Notice>
+          : termId === null ? <Notice>{i18n.t('scheduling:selectATermToViewItsSchedule')}</Notice>
+            : visibleSchedules.phase === 'loading' ? <Notice>{i18n.t('scheduling:loadingSchedules')}</Notice>
               : visibleSchedules.phase === 'error' ? (
                 <Notice error onRetry={() => {
                   heading.current?.focus();
                   void loadSchedules(termId);
                 }}>{visibleSchedules.message}</Notice>
-              ) : visibleSchedules.data.length === 0 ? <Notice>No schedules found for this term.</Notice>
+              ) : visibleSchedules.data.length === 0 ? <Notice>{i18n.t('scheduling:noSchedulesFoundForThisTerm')}</Notice>
                 : <ScheduleRows rows={visibleSchedules.data} onOpen={openRow} />}
 
       {editor && (
         <Dialog
-          title={editor.mode === 'edit' ? 'Edit schedule' : 'Create new schedule'}
-          closeLabel="Close schedule editor"
-          busyMessage={busy ? 'Saving schedule…' : undefined}
+          title={editor.mode === 'edit' ? i18n.t('scheduling:editSchedule') : i18n.t('scheduling:createNewSchedule')}
+          closeLabel={i18n.t('scheduling:closeScheduleEditor')}
+          busyMessage={busy ? i18n.t('scheduling:savingSchedule') : undefined}
           returnFocusRef={returnFocus}
           fallbackFocusRef={heading}
           onClose={close}
@@ -433,21 +433,23 @@ export default function Schedule() {
 
       {dialog?.mode === 'delete' && (
         <Dialog
-          title="Delete schedule"
-          closeLabel="Close schedule deletion"
-          busyMessage={busy ? 'Deleting schedule…' : undefined}
+          title={i18n.t('scheduling:deleteSchedule')}
+          closeLabel={i18n.t('scheduling:closeScheduleDeletion')}
+          busyMessage={busy ? i18n.t('scheduling:deletingSchedule') : undefined}
           returnFocusRef={returnFocus}
           fallbackFocusRef={heading}
           onClose={close}
         >
           <p className="rounded-control border border-warning-border bg-warning-bg px-3 py-2 text-warning-fg [overflow-wrap:anywhere]">
-            Delete the schedule for <bdi>{dialog.row.class.name}</bdi> on <ScheduleDay row={dialog.row} /> at <ScheduleTime row={dialog.row} name="start_time" />?
-            This action cannot be undone.
+            {i18n.t('scheduling:deleteScheduleWarning', {
+              name: isolateText(dialog.row.class.name), day: weekdayLabel(dialog.row.day_of_week),
+              time: isolateText(timeLabel(dialog.row.start_time)),
+            })}
           </p>
           {error && <p role="alert" className="mt-3 text-danger-fg [overflow-wrap:anywhere]">{error}</p>}
           <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <Button data-dialog-initial-focus disabled={busy} onClick={close}>Cancel</Button>
-            <Button variant="destructive" disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting schedule…' : 'Delete schedule'}</Button>
+            <Button data-dialog-initial-focus disabled={busy} onClick={close}>{i18n.t('ui:cancel')}</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void remove()}>{busy ? i18n.t('scheduling:deletingSchedule') : i18n.t('scheduling:deleteSchedule')}</Button>
           </div>
         </Dialog>
       )}

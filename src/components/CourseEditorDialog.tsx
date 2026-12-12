@@ -1,3 +1,4 @@
+import i18n from '../i18n/index.ts';
 import { useId, type RefObject } from 'react';
 import type { CourseFormData } from '../types/Courses';
 import Button from './ui/Button';
@@ -27,9 +28,9 @@ export default function CourseEditorDialog({
 
   return (
     <Dialog
-      title={mode === 'create' ? 'Add New Course' : 'Edit Course'}
-      closeLabel="Close course form"
-      busyMessage={busy ? 'Saving course...' : undefined}
+      title={mode === 'create' ? i18n.t('academics:addNewCourse') : i18n.t('academics:editCourse')}
+      closeLabel={i18n.t('academics:closeCourseForm')}
+      busyMessage={busy ? i18n.t('academics:savingCourse') : undefined}
       returnFocusRef={returnFocusRef}
       fallbackFocusRef={fallbackFocusRef}
       onClose={onClose}
@@ -41,28 +42,28 @@ export default function CourseEditorDialog({
           </p>
         )}
         <div>
-          <label htmlFor={nameId} className="block text-label">Name</label>
+          <label htmlFor={nameId} className="block text-label">{i18n.t('ui:name')}</label>
           <input id={nameId} type="text" dir="auto" required maxLength={255} disabled={busy} value={form.title}
             onChange={event => onField('title', event.target.value)} className={fieldClass} />
         </div>
         <div>
-          <label htmlFor={levelId} className="block text-label">Level</label>
+          <label htmlFor={levelId} className="block text-label">{i18n.t('academics:level')}</label>
           <select id={levelId} required disabled={busy} value={form.level} onChange={event => onField('level', event.target.value)} className={fieldClass}>
-            <option value="">Select Level</option>
-            <option value="Beginner">Beginner</option>
-            <option value="Intermediate">Intermediate</option>
-            <option value="Advanced">Advanced</option>
+            <option value="">{i18n.t('academics:selectLevel')}</option>
+            <option value="Beginner">{i18n.t('ui:beginner')}</option>
+            <option value="Intermediate">{i18n.t('ui:intermediate')}</option>
+            <option value="Advanced">{i18n.t('ui:advanced')}</option>
           </select>
         </div>
         <div>
-          <label htmlFor={descriptionId} className="block text-label">Description</label>
+          <label htmlFor={descriptionId} className="block text-label">{i18n.t('academics:description')}</label>
           <textarea id={descriptionId} rows={4} dir="auto" disabled={busy} value={form.description}
             onChange={event => onField('description', event.target.value)} className={fieldClass + ' resize-y'} />
         </div>
         <div className="flex flex-wrap justify-end gap-2 pt-2">
-          <Button disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button disabled={busy} onClick={onClose}>{i18n.t('ui:cancel')}</Button>
           <Button type="submit" variant="primary" disabled={busy}>
-            {busy ? 'Saving...' : mode === 'create' ? 'Add Course' : 'Save Changes'}
+            {busy ? 'Saving...' : mode === 'create' ? i18n.t('academics:addCourse') : i18n.t('academics:saveChanges')}
           </Button>
         </div>
       </form>

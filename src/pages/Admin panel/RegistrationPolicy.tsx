@@ -1,3 +1,4 @@
+import i18n from '../../i18n/index.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import AdminSidebar from '../../components/AdminSidebar';
 import AppShell from '../../components/AppShell';
@@ -17,13 +18,13 @@ type SaveState =
 const options = [
   {
     value: true,
-    label: 'لغو پس از تسویهٔ کامل',
-    description: 'بدهی همان ثبت‌نام باید پیش از لغو تسویه شود.',
+    get label() { return i18n.t('enrollment:cancelAfterFullSettlement'); },
+    get description() { return i18n.t('enrollment:theBalanceForThatEnrollmentMustBeSettled'); },
   },
   {
     value: false,
-    label: 'لغو با بخشودگی ماندهٔ بدهی',
-    description: 'لغو بدون پرداخت مانده مجاز است. ماندهٔ پرداخت‌نشدهٔ همان ثبت‌نام بخشوده می‌شود.',
+    get label() { return i18n.t('enrollment:cancelAndWaiveTheOutstandingBalance'); },
+    get description() { return i18n.t('enrollment:cancellationIsAllowedWithoutSettlementTheOutstandingBalance'); },
   },
 ];
 
@@ -99,7 +100,7 @@ export default function RegistrationPolicy() {
 
   return (
     <AppShell navigation={onNavigate => <AdminSidebar responsive onNavigate={onNavigate} />}>
-      <section lang="fa" dir="rtl" aria-labelledby="cancellation-policy-heading" className="max-w-3xl space-y-6">
+      <section aria-labelledby="cancellation-policy-heading" className="max-w-3xl space-y-6">
         <header>
           <h1
             id="cancellation-policy-heading"
@@ -107,24 +108,24 @@ export default function RegistrationPolicy() {
             tabIndex={-1}
             className="text-page-title focus:outline-none lg:text-page-title-wide"
           >
-            سیاست لغو ثبت‌نام
+            {i18n.t('enrollment:enrollmentCancellationPolicy')}
           </h1>
           <div className="mt-3 space-y-2 text-ink-secondary">
-            <p>ثبت‌نام جدید برای دانشجوی دارای ماندهٔ بدهی قبلی مجاز نیست. این شرط برای همهٔ دانشجویان برقرار است.</p>
-            <p>لغو فقط برای همان کلاس اعمال می‌شود. سابقهٔ ثبت‌نام، پرداخت و نمره حفظ می‌شود.</p>
+            <p>{i18n.t('enrollment:studentsWithOutstandingDebtFromAPreviousEnrollment')}</p>
+            <p>{i18n.t('enrollment:cancellationAffectsOnlyThatClassEnrollmentPaymentAnd')}</p>
           </div>
         </header>
 
         {load.phase === 'loading' && (
           <p role="status" className="rounded-panel border border-divider bg-surface p-4 text-ink-secondary">
-            در حال دریافت سیاست لغو…
+            {i18n.t('enrollment:loadingTheCancellationPolicy')}
           </p>
         )}
 
         {load.phase === 'error' && (
           <div className="space-y-3">
-            <PolicyError message="دریافت سیاست لغو امکان‌پذیر نبود." detail={load.detail} />
-            <Button onClick={retryLoad}>تلاش مجدد</Button>
+            <PolicyError message={i18n.t('enrollment:couldNotLoadTheCancellationPolicy')} detail={load.detail} />
+            <Button onClick={retryLoad}>{i18n.t('enrollment:retryRequest')}</Button>
           </div>
         )}
 
@@ -132,7 +133,7 @@ export default function RegistrationPolicy() {
           <div className="space-y-3 rounded-panel border border-divider bg-surface p-4 sm:p-6">
             <form onSubmit={savePolicy} aria-busy={saving} className="space-y-4">
               <fieldset disabled={saving} aria-describedby="cancellation-policy-notes" className="min-w-0">
-                <legend className="mb-3 text-section-title">شرط لغو ثبت‌نام</legend>
+                <legend className="mb-3 text-section-title">{i18n.t('enrollment:cancellationRequirement')}</legend>
                 <div className="space-y-2">
                   {options.map(({ value, label, description }) => {
                     const selected = load.requiresSettlement === value;
@@ -161,17 +162,16 @@ export default function RegistrationPolicy() {
               </fieldset>
 
               <p id="cancellation-policy-notes" className="text-label text-ink-secondary">
-                در حالت بخشودگی، اصل شهریه و پرداخت‌های قبلی در سوابق باقی می‌مانند و فقط ماندهٔ قابل پرداخت صفر می‌شود.
-                تغییر این سیاست بر لغوها و بخشودگی‌های قبلی اثری ندارد.
+                {i18n.t('enrollment:withAWaiverTheOriginalTuitionAndPrevious')}
               </p>
 
               <Button ref={saveButton} type="submit" variant="primary" disabled={saving} className="w-full sm:w-auto">
-                {saving ? 'در حال ذخیره…' : 'ذخیرهٔ سیاست آکادمی'}
+                {saving ? i18n.t('enrollment:savingChanges') : i18n.t('enrollment:saveAcademyPolicy')}
               </Button>
             </form>
 
             {save.phase === 'error' && (
-              <PolicyError message="ذخیرهٔ سیاست تأیید نشد. دوباره تلاش کنید." detail={save.detail} />
+              <PolicyError message={i18n.t('enrollment:thePolicySaveCouldNotBeConfirmedTry')} detail={save.detail} />
             )}
             <p
               role="status"
@@ -179,8 +179,8 @@ export default function RegistrationPolicy() {
                 ? 'rounded-control border border-success-border bg-success-bg px-3 py-2 text-success-fg'
                 : 'sr-only'}
             >
-              {saving && 'در حال ذخیرهٔ سیاست لغو…'}
-              {save.phase === 'success' && 'سیاست لغو ثبت‌نام ذخیره شد.'}
+              {saving && i18n.t('enrollment:savingTheCancellationPolicy')}
+              {save.phase === 'success' && i18n.t('enrollment:enrollmentCancellationPolicySaved')}
             </p>
           </div>
         )}

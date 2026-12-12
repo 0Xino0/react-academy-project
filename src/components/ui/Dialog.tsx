@@ -1,3 +1,4 @@
+import i18n from '../../i18n/index.ts';
 import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import Button from './Button';
@@ -20,7 +21,7 @@ function canFocus(element: HTMLElement | null): element is HTMLElement {
 }
 
 export default function Dialog({
-  title, closeLabel = 'Close', placement = 'center', busyMessage,
+  title, closeLabel = i18n.t('ui:close'), placement = 'center', busyMessage,
   returnFocusRef, fallbackFocusRef, onClose, children,
 }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
